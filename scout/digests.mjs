@@ -7,7 +7,7 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const LINK = /https:\/\/[^\s<>()"]+/g;
 const SEPARATOR = /^\s*([-=_*~]\s*){3,}\s*$/m;
 const FIELD = /^\s*(?:\d+\)\s*)?(summary|title|headline|name|journalist|media outlet|outlet|publication|category|email|e-mail|deadline|query|request|requirements)\s*:\s*(.*)$/i;
-const PAID = /\b(sponsored|pay(?:ment)? to be (?:featured|included)|fee to (?:be )?(?:featured|included)|paid (?:placement|feature|inclusion)|placement fee|\$\d+)/i;
+export const PAID = /\b(sponsored|pay(?:ment)? to be (?:featured|included)|fee to (?:be )?(?:featured|included)|paid (?:placement|feature|inclusion)|placement fee)|(?:fee|cost|charge)[^.\n]{0,20}\$\d+|\$\d+[^.\n]{0,20}(?:fee|to (?:be )?(?:featured|included|listed))/i;
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
 const pad = (n) => String(n).padStart(2, '0');
