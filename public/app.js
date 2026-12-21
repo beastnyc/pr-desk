@@ -485,6 +485,7 @@ async function load() {
     await loadDeck();
     await loadChat();
     await loadTerms();
+    await loadOverview();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -512,7 +513,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -634,6 +635,27 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
+function overviewCard(c) {
+  const card = el('li', { className: `comp${c.state === 'coming' ? ' coming' : ''}${c.alert ? ' alert' : ''}` },
+    el('span', { className: 'n', textContent: String(c.n) }),
+    el('strong', { textContent: c.name }),
+    el('span', { className: 'meta', textContent: c.summary }));
+  if (c.state === 'live') {
+    const open = el('button', { type: 'button', textContent: 'Open' });
+    open.addEventListener('click', () => { location.hash = `#${c.view}`; });
+    card.append(open);
+  } else {
+    card.append(el('span', { className: 'pill-soft', textContent: 'Coming next' }));
+  }
+  return card;
+}
+
+async function loadOverview() {
+  const brandId = $('brand-switch').value;
+  const list = await api('GET', '/api/overview' + (brandId ? `?brand=${encodeURIComponent(brandId)}` : ''));
+  $('overview-list').replaceChildren(...list.map(overviewCard));
+}
+
 let allTerms = [];
 
 function termCard(t) {
@@ -739,7 +761,7 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
-const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
+const VIEWS = ['overview', 'today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

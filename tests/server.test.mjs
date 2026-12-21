@@ -341,3 +341,11 @@ test('GET /api/terms lists your research terms read-only', async () => {
     assert.equal((await fetch(`${base}/api/terms`, { method: 'POST', body: '{}' })).status, 404);
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('GET /api/overview returns the 15 components', async () => {
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/api/overview`);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).length, 15);
+  });
+});

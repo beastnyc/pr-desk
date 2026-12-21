@@ -15,25 +15,28 @@
     <p class="brand">PR Desk</p>
     <label class="brandpick"><span class="bdot"></span><select id="brand-switch" aria-label="Brand"><option value="">All brands</option></select></label>
     <a class="new-post" href="#board" id="new-pitch-link">+ New pitch</a>
-    <p class="grp">Pitching</p>
-    <nav class="views" aria-label="Screens">
+    <nav class="views" aria-label="Home">
+      <a href="#overview" data-view="overview">Overview</a>
       <a href="#today" data-view="today">Today</a>
-      <a href="#board" data-view="board">Pitch board</a>
-      <a href="#contacts" data-view="contacts">Contacts</a>
-      <a href="#angles" data-view="angles">Brands and angles</a>
     </nav>
-    <p class="grp">Press</p>
-    <nav class="views" aria-label="Press screens">
+    <p class="grp">Strategy</p>
+    <nav class="views" aria-label="Strategy">
+      <a href="#angles" data-view="angles">Brands and angles</a>
+      <a href="#terms" data-view="terms">Your terms</a>
+    </nav>
+    <p class="grp">Media and visibility</p>
+    <nav class="views" aria-label="Media and visibility">
+      <a href="#board" data-view="board">Pitch board</a>
       <a href="#coverage" data-view="coverage">Coverage</a>
       <a href="#deck" data-view="deck">Pitch deck</a>
     </nav>
-    <p class="grp">If something goes wrong</p>
-    <nav class="views" aria-label="Crisis screens">
-      <a href="#crisis" data-view="crisis">Crisis room</a>
+    <p class="grp">Relationships</p>
+    <nav class="views" aria-label="Relationships">
+      <a href="#contacts" data-view="contacts">Contacts</a>
     </nav>
-    <p class="grp">Research</p>
-    <nav class="views" aria-label="Research">
-      <a href="#terms" data-view="terms">Your terms</a>
+    <p class="grp">Reputation</p>
+    <nav class="views" aria-label="Reputation">
+      <a href="#crisis" data-view="crisis">Crisis room</a>
     </nav>
     <p class="grp">Margot</p>
     <nav class="views" aria-label="Margot">
@@ -42,6 +45,12 @@
   </aside>
   <main>
     <p id="error" role="alert" hidden></p>
+    <section id="view-overview" data-view="overview" hidden>
+      <h1>Overview</h1>
+      <p class="hint">All 15 parts of your PR. Tap one to open it.</p>
+      <ul id="overview-list" class="overview-grid"></ul>
+    </section>
+
     <section id="view-today" data-view="today">
       <div class="toolbar">
         <h2>Today</h2>
