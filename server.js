@@ -5,6 +5,7 @@ import { createStore } from './store.js';
 import { addContact, editContact, pitchWarnings } from './contacts.js';
 import { InputError } from './errors.js';
 import { addAngle, editAngle } from './angles.js';
+import { addBrand, editBrand } from './brands.js';
 import { addPitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
@@ -42,6 +43,22 @@ export function createServer({ store = createStore({ dir: DEFAULT_DATA }), now =
   };
 
   async function api(req, res, pathname, searchParams) {
+    if (pathname === '/api/brands') {
+      if (req.method === 'GET') {
+        const { brands } = await store.load();
+        // personal brand first, then by name
+        return send(res, 200, brands.toSorted((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'personal' ? -1 : 1)));
+      }
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addBrand(data, body, { now })));
+      }
+    }
+    const brand = pathname.match(/^\/api\/brands\/([\w-]+)$/);
+    if (brand && req.method === 'PATCH') {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editBrand(data, brand[1], body, { now })));
+    }
     if (pathname === '/api/angles') {
       if (req.method === 'GET') return send(res, 200, (await store.load()).angles);
       if (req.method === 'POST') {
@@ -59,7 +76,7 @@ export function createServer({ store = createStore({ dir: DEFAULT_DATA }), now =
       return send(res, 201, await mutate((data) => addPitch(data, body, { now })));
     }
     if (pathname === '/api/board' && req.method === 'GET') {
-      return send(res, 200, boardOf(await store.load(), { project: searchParams.get('project') || undefined }));
+      return send(res, 200, boardOf(await store.load(), { brandId: searchParams.get('brand') || undefined }));
     }
     const pitch = pathname.match(/^\/api\/pitches\/([\w-]+)(?:\/(status|undo))?$/);
     if (pitch && req.method === 'PATCH' && !pitch[2]) {
@@ -98,7 +115,7 @@ export function createServer({ store = createStore({ dir: DEFAULT_DATA }), now =
   async function health(res) {
     const data = await store.load();
     const counts = Object.fromEntries(
-      ['contacts', 'angles', 'pitches', 'coverage'].map((k) => [k, data[k].length]),
+      ['brands', 'contacts', 'angles', 'pitches', 'coverage'].map((k) => [k, data[k].length]),
     );
     send(res, 200, { ok: true, counts });
   }

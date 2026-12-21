@@ -13,12 +13,13 @@
   <div class="shell">
   <aside id="sidebar">
     <p class="brand">PR Desk</p>
+    <label class="brandpick"><span class="bdot"></span><select id="brand-switch" aria-label="Brand"><option value="">All brands</option></select></label>
     <a class="new-post" href="#board" id="new-pitch-link">+ New pitch</a>
     <p class="grp">Pitching</p>
     <nav class="views" aria-label="Screens">
       <a href="#board" data-view="board">Pitch board</a>
       <a href="#contacts" data-view="contacts">Contacts</a>
-      <a href="#angles" data-view="angles">Story angles</a>
+      <a href="#angles" data-view="angles">Brands and angles</a>
     </nav>
   </aside>
   <main>
@@ -26,7 +27,7 @@
     <section id="view-board" data-view="board">
       <div class="toolbar">
         <h2>Pitches</h2>
-        <label>Project <select id="project-filter"><option value="">All projects</option></select></label>
+        <span id="board-brand" class="pillar"></span>
       </div>
       <div id="board"></div>
       <details id="new-pitch">
@@ -34,7 +35,7 @@
         <form id="pitch-form">
           <label>Contact <select name="contactId" required></select></label>
           <div id="pitch-warnings"></div>
-          <label>Project <input name="project" list="project-names" autocomplete="off" required></label>
+          <label>Brand <select name="brandId" required></select></label>
           <label>Angle <select name="angleId"><option value="">No angle yet</option></select></label>
           <label>Subject <input name="subject" autocomplete="off"></label>
           <label>Pitch <textarea name="body" rows="8" placeholder="Leave empty to save it as an idea"></textarea></label>
@@ -72,21 +73,38 @@
     
     </section>
     <section id="view-angles" data-view="angles" hidden>
-      <h2>Story angles</h2>
-        <ul id="angle-list"></ul>
+      <h2>Brands and angles</h2>
+      <p class="hint">Your personal brand and each project brand, with the story angles you pitch for each.</p>
+      <div id="brand-groups"></div>
+      <details id="add-angle">
+        <summary><h2>Add a story angle</h2></summary>
         <form id="angle-form">
-          <label>Project <input name="project" list="project-names" autocomplete="off" required></label>
+          <label>Brand <select name="brandId" required></select></label>
           <label>Title <input name="title" autocomplete="off" required></label>
           <label>One-line hook <input name="hook" autocomplete="off"></label>
           <label>The longer story <textarea name="story" rows="4"></textarea></label>
           <label>Proof points <input name="proofPoints" autocomplete="off" placeholder="Separated by commas"></label>
-          <button type="submit">Add angle</button>
+          <button type="submit" class="primary">Add angle</button>
         </form>
+      </details>
+      <details id="add-brand">
+        <summary><h2>Add a brand</h2></summary>
+        <form id="brand-form">
+          <label>Name <input name="name" autocomplete="off" required></label>
+          <label>Kind
+            <select name="kind"><option value="project">Project brand</option><option value="personal">Personal brand</option></select>
+          </label>
+          <label>Status
+            <select name="status"><option value="in progress">In progress</option><option value="launching soon">Launching soon</option><option value="live">Live</option></select>
+          </label>
+          <label>Link <input name="url" type="url" placeholder="https://" autocomplete="off"></label>
+          <label>One line about it <input name="oneLine" autocomplete="off"></label>
+          <label>Press email <input name="pressEmail" type="email" autocomplete="off"></label>
+          <label>Bio <textarea name="bio" rows="4"></textarea></label>
+          <button type="submit" class="primary">Save brand</button>
+        </form>
+      </details>
     </section>
-      <datalist id="project-names">
-        <option value="Bianca East"><option value="My Hyperfix"><option value="East Autism Foundation">
-        <option value="Polyversatility Studies"><option value="Manyfold"><option value="Matcha Goblin"><option value="Cherry Sauce">
-      </datalist>
   </main>
   </div>
   <script src="/app.js" type="module"></script>

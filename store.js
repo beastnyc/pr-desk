@@ -1,10 +1,11 @@
 import * as realFs from 'node:fs/promises';
 import path from 'node:path';
+import { migrateBrands } from './brands.js';
 
-export const EMPTY = Object.freeze({ contacts: [], angles: [], pitches: [], coverage: [] });
+export const EMPTY = Object.freeze({ brands: [], contacts: [], angles: [], pitches: [], coverage: [] });
 const KEEP_BACKUPS = 10;
 
-// All four record types live in one file, so a pitch and the contact it points at
+// All record types live in one file, so a pitch and the contact it points at
 // are always saved together.
 export function createStore({ dir, now = () => new Date(), fs = {} } = {}) {
   const io = { ...realFs, ...fs };
@@ -13,7 +14,11 @@ export function createStore({ dir, now = () => new Date(), fs = {} } = {}) {
 
   async function load() {
     try {
-      return { ...structuredClone(EMPTY), ...JSON.parse(await io.readFile(file, 'utf8')) };
+      const data = { ...structuredClone(EMPTY), ...JSON.parse(await io.readFile(file, 'utf8')) };
+      // Older files: free-text project names become brands. Save straight away so the
+      // new brand ids are fixed, not minted again on every load.
+      if (migrateBrands(data, { now })) await save(data);
+      return data;
     } catch (err) {
       if (err.code === 'ENOENT') return structuredClone({ ...EMPTY });
       throw err;

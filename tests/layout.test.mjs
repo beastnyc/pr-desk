@@ -18,6 +18,7 @@ test('every sidebar link opens a screen that exists, and every screen has a link
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
   assert.deepEqual(links, ['board', 'contacts', 'angles']);
+  assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
 
@@ -31,6 +32,11 @@ test('light mode is white; dark mode keeps its dark background', () => {
 
 test('the sidebar collapses to pills on a phone', () => {
   assert.match(css, /@media \(max-width: 760px\)[\s\S]*#sidebar nav a \{[^}]*border-radius: 999px/);
+});
+
+test('the sidebar has a brand switcher above the screens', () => {
+  assert.match(html, /<aside id="sidebar">[\s\S]*<select id="brand-switch"[\s\S]*<option value="">All brands<\/option>[\s\S]*<nav/);
+  assert.doesNotMatch(html, /project-filter|project-names/);
 });
 
 test('one function switches screens', () => {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 import { pitchWarnings } from './contacts.js';
+import { requireBrand } from './brands.js';
 
 export const STATUSES = ['idea', 'draft', 'ready', 'sent', 'replied', 'booked', 'declined', 'no-reply'];
 // Where you can move a pitch by hand. "ready" is missing on purpose: only your
@@ -34,8 +35,7 @@ function move(pitch, status, at) {
 export function addPitch(data, body = {}, { now = () => new Date(), newId = randomUUID } = {}) {
   const contact = data.contacts.find((c) => c.id === body.contactId);
   if (!contact) throw new InputError(400, 'Pick a contact for this pitch');
-  const project = text(body.project);
-  if (!project) throw new InputError(400, 'A pitch needs a project');
+  const brandId = requireBrand(data, text(body.brandId)).id;
   const angleId = text(body.angleId) || null;
   if (angleId && !data.angles.some((a) => a.id === angleId)) throw new InputError(400, 'No angle with that id');
   const subject = text(body.subject);
@@ -44,7 +44,7 @@ export function addPitch(data, body = {}, { now = () => new Date(), newId = rand
   const status = subject && pitchBody ? 'draft' : 'idea';
   const warnings = pitchWarnings(data, contact.id, now());
   const pitch = {
-    id: newId(), contactId: contact.id, project, angleId, subject, body: pitchBody, status,
+    id: newId(), contactId: contact.id, brandId, angleId, subject, body: pitchBody, status,
     draftedBy: 'bianca', approvedFingerprint: null, sentAt: null, followUpOn: null,
     history: [{ status, at }], createdAt: at, updatedAt: at,
   };
@@ -56,10 +56,7 @@ export function editPitch(data, id, body = {}, { now = () => new Date() } = {}) 
   const pitch = find(data, id);
   if (!EDITABLE.has(pitch.status)) throw new InputError(409, 'A pitch that has gone out can no longer be edited');
   const has = (k) => Object.hasOwn(body, k);
-  if (has('project')) {
-    if (!text(body.project)) throw new InputError(400, 'A pitch needs a project');
-    pitch.project = text(body.project);
-  }
+  if (has('brandId')) pitch.brandId = requireBrand(data, text(body.brandId)).id;
   if (has('angleId')) {
     const angleId = text(body.angleId) || null;
     if (angleId && !data.angles.some((a) => a.id === angleId)) throw new InputError(400, 'No angle with that id');
@@ -110,21 +107,22 @@ export function mailtoFor(data, pitch) {
   return `mailto:${contact.email}?${q}`;
 }
 
-export function boardOf(data, { project } = {}) {
+export function boardOf(data, { brandId } = {}) {
   const contacts = new Map(data.contacts.map((c) => [c.id, c]));
   const angles = new Map(data.angles.map((a) => [a.id, a]));
+  const brands = new Map(data.brands.map((b) => [b.id, b]));
   const columns = Object.fromEntries(STATUSES.map((s) => [s, []]));
   for (const p of data.pitches) {
-    if (project && p.project !== project) continue;
+    if (brandId && p.brandId !== brandId) continue;
     const c = contacts.get(p.contactId);
     columns[p.status].push({
       ...p,
       contact: c ? { id: c.id, name: c.name, outlet: c.outlet, email: c.email } : null,
+      brand: brands.has(p.brandId) ? { id: p.brandId, name: brands.get(p.brandId).name } : null,
       angle: p.angleId ? angles.get(p.angleId)?.title ?? null : null,
       mailto: mailtoFor(data, p),
     });
   }
   for (const list of Object.values(columns)) list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const projects = [...new Set([...data.pitches, ...data.angles].map((x) => x.project))].sort();
-  return { columns, projects };
+  return { columns };
 }

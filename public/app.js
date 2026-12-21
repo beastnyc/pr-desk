@@ -55,8 +55,10 @@ const ACTIONS = {
   'no-reply': [['replied', 'They replied']],
 };
 const today = () => new Date().toLocaleDateString('en-CA');
+let brands = [];
 let contacts = [];
 let angles = [];
+let pitchCounts = new Map();
 
 async function move(id, status, sentOn) {
   const body = { status };
@@ -67,7 +69,7 @@ async function move(id, status, sentOn) {
 function pitchCard(p) {
   const who = p.contact ? [p.contact.name, p.contact.outlet].filter(Boolean).join(' · ') : 'Unknown contact';
   const card = el('li', { className: `pitch ${p.status}` },
-    el('span', { className: 'kind', textContent: p.project }),
+    el('span', { className: 'kind', textContent: p.brand?.name ?? '' }),
     el('strong', { textContent: p.subject || '(no subject yet)' }),
     el('span', { className: 'meta', textContent: who + (p.angle ? ` · ${p.angle}` : '') }),
   );
@@ -98,12 +100,13 @@ function pitchCard(p) {
 }
 
 async function loadBoard() {
-  const project = $('project-filter').value;
-  const board = await api('GET', '/api/board' + (project ? `?project=${encodeURIComponent(project)}` : ''));
-  const keep = project;
-  $('project-filter').replaceChildren(el('option', { value: '', textContent: 'All projects' }),
-    ...board.projects.map((name) => el('option', { value: name, textContent: name })));
-  $('project-filter').value = keep;
+  const brandId = $('brand-switch').value;
+  const board = await api('GET', '/api/board' + (brandId ? `?brand=${encodeURIComponent(brandId)}` : ''));
+  $('board-brand').textContent = brands.find((b) => b.id === brandId)?.name ?? 'All brands';
+  if (!brandId) {
+    pitchCounts = new Map();
+    for (const p of Object.values(board.columns).flat()) if (p.angleId) pitchCounts.set(p.angleId, (pitchCounts.get(p.angleId) ?? 0) + 1);
+  }
   const columns = Object.entries(board.columns).filter(([, list]) => list.length);
   $('board').replaceChildren(...(columns.length
     ? columns.map(([status, list]) => el('section', { className: 'column' },
@@ -112,16 +115,51 @@ async function loadBoard() {
     : [el('p', { className: 'hint', textContent: 'No pitches yet. Start one below.' })]));
 }
 
-function renderAngles() {
-  $('angle-list').replaceChildren(...angles.map((a) => el('li', { className: 'contact' },
-    el('span', { className: 'kind', textContent: a.project }),
-    el('strong', { textContent: a.title }),
-    ...(a.hook ? [el('span', { className: 'meta', textContent: a.hook })] : []))));
-  const select = $('pitch-form').elements.angleId;
+const BRAND_STATUS = { 'in progress': 'In progress', 'launching soon': 'Launching soon', live: 'Live' };
+const options = (list, label, empty) => [
+  ...(empty ? [el('option', { value: '', textContent: empty })] : []),
+  ...list.map((x) => el('option', { value: x.id, textContent: label(x) })),
+];
+function fill(select, list, label, empty) {
   const keep = select.value;
-  select.replaceChildren(el('option', { value: '', textContent: 'No angle yet' }),
-    ...angles.map((a) => el('option', { value: a.id, textContent: `${a.project}: ${a.title}` })));
-  select.value = keep;
+  select.replaceChildren(...options(list, label, empty));
+  if ([...select.options].some((o) => o.value === keep)) select.value = keep;
+}
+
+function renderBrands() {
+  const current = $('brand-switch').value || localStorage.getItem('pr-desk-brand') || '';
+  fill($('brand-switch'), brands, (b) => b.name, 'All brands');
+  $('brand-switch').value = brands.some((b) => b.id === current) ? current : '';
+  for (const form of ['pitch-form', 'angle-form']) {
+    const select = $(form).elements.brandId;
+    fill(select, brands, (b) => (b.kind === 'personal' ? `${b.name} (personal)` : b.name), 'Pick a brand');
+    if (!select.value && $('brand-switch').value) select.value = $('brand-switch').value;
+  }
+}
+
+function renderAngles() {
+  const only = $('brand-switch').value;
+  const shown = brands.filter((b) => !only || b.id === only);
+  $('brand-groups').replaceChildren(...(shown.length ? shown.map((b) => {
+    const list = angles.filter((a) => a.brandId === b.id);
+    const used = (a) => pitchCounts.get(a.id) ?? 0;
+    return el('section', { className: 'brandrow' },
+      el('div', { className: 'bhead' },
+        el('strong', { textContent: b.name }),
+        el('span', { className: 'st', textContent: b.kind === 'personal' ? 'Personal brand' : BRAND_STATUS[b.status] }),
+        ...(b.url || b.oneLine ? [el('span', { className: 'meta', textContent: [b.url.replace(/^https:\/\//, ''), b.oneLine].filter(Boolean).join(' · ') })] : [])),
+      el('ul', { className: 'angle-grid' }, ...(list.length ? list.map((a) => el('li', { className: 'contact' },
+        el('strong', { textContent: a.title }),
+        ...(a.hook ? [el('span', { className: 'meta', textContent: a.hook })] : []),
+        el('span', { className: 'meta', textContent: used(a) ? `Used in ${used(a)} pitch${used(a) === 1 ? '' : 'es'}` : 'Not used yet' })))
+        : [el('li', { className: 'hint', textContent: 'No angles yet.' })])));
+  }) : [el('p', { className: 'hint', textContent: 'No brands yet. Add your personal brand first.' })]));
+  renderPitchAngles();
+}
+
+function renderPitchAngles() {
+  const brandId = $('pitch-form').elements.brandId.value;
+  fill($('pitch-form').elements.angleId, angles.filter((a) => a.brandId === brandId), (a) => a.title, 'No angle yet');
 }
 
 function renderContactPicker() {
@@ -135,10 +173,11 @@ function renderContactPicker() {
 async function load() {
   showError('');
   try {
-    [contacts, angles] = await Promise.all([api('GET', '/api/contacts'), api('GET', '/api/angles')]);
+    [brands, contacts, angles] = await Promise.all([api('GET', '/api/brands'), api('GET', '/api/contacts'), api('GET', '/api/angles')]);
+    renderBrands();
     renderContactPicker();
-    renderAngles();
     await loadBoard();
+    renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
       : [el('li', { className: 'hint', textContent: 'No contacts yet.' })]));
@@ -161,7 +200,29 @@ $('contact-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-$('project-filter').addEventListener('change', () => loadBoard().catch((err) => showError(err.message)));
+$('brand-switch').addEventListener('change', (event) => {
+  localStorage.setItem('pr-desk-brand', event.target.value);
+  renderBrands();
+  renderAngles();
+  loadBoard().catch((err) => showError(err.message));
+});
+
+$('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
+
+$('brand-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const f = new FormData(form);
+  try {
+    await api('POST', '/api/brands', {
+      name: f.get('name'), kind: f.get('kind'), status: f.get('status'), url: f.get('url'),
+      oneLine: f.get('oneLine'), pressEmail: f.get('pressEmail'), bio: f.get('bio'),
+    });
+    form.reset();
+    $('add-brand').open = false;
+    await load();
+  } catch (err) { showError(err.message); }
+});
 
 $('pitch-form').elements.contactId.addEventListener('change', async (event) => {
   const id = event.target.value;
@@ -179,7 +240,7 @@ $('pitch-form').addEventListener('submit', async (event) => {
   const f = new FormData(form);
   try {
     await api('POST', '/api/pitches', {
-      contactId: f.get('contactId'), project: f.get('project'), angleId: f.get('angleId'),
+      contactId: f.get('contactId'), brandId: f.get('brandId'), angleId: f.get('angleId'),
       subject: f.get('subject'), body: f.get('body'),
     });
     form.reset();
@@ -195,7 +256,7 @@ $('angle-form').addEventListener('submit', async (event) => {
   const f = new FormData(form);
   try {
     await api('POST', '/api/angles', {
-      project: f.get('project'), title: f.get('title'), hook: f.get('hook'), story: f.get('story'),
+      brandId: f.get('brandId'), title: f.get('title'), hook: f.get('hook'), story: f.get('story'),
       proofPoints: split(f.get('proofPoints')),
     });
     form.reset();
