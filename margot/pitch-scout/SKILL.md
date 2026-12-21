@@ -10,7 +10,8 @@ Run once a day at 7:15 AM (America/New_York), after the idea scout. Install: cop
 `PR_DESK_MARGOT_KEY` (required, the same value as in PR Desk's launchd plist), `PR_DESK_URL`
 (default `http://127.0.0.1:5195`), `BLUESKY_REQUEST_TAGS` (default
 `journorequest,prrequest,mediarequest`), and optionally `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD`
-(only used if Bluesky refuses the public search).
+(only used if Bluesky refuses the public search), `PR_REQUESTS_MAILBOX` (default `PR requests`, the
+Mail mailbox that PR request digests are filed into).
 
 ## Steps
 
@@ -19,11 +20,18 @@ Run once a day at 7:15 AM (America/New_York), after the idea scout. Install: cop
 2. Requests: `node ~/Projects/pr-desk/scout/scout.mjs requests`. It prints new public request
    posts since the last run, each with `sourceUrl`, `requester`, `text`, `postedAt` and `routes`
    (ways to reach them, best first). If it fails, note the error in the run log and carry on.
-3. Read each request and keep only real fits: a journalist, podcast host, editor or event asking
+3. Digests: `node ~/Projects/pr-desk/scout/scout.mjs digests`. It reads PR request emails (HARO,
+   Source of Sources, SourceBottle, Help a B2B Writer) that arrived in Mail's `PR requests` mailbox
+   since the last run and splits them into one request per query, each with `sourceRef`, `title`,
+   `requester`, `outlet`, `text`, `deadline` (or `deadlineText` when it couldn't read the date;
+   work out `YYYY-MM-DD` yourself only if it's clear), `routes` and `looksPaid`. If there is no
+   such mailbox yet, note it in the run log and carry on.
+4. Read each request and keep only real fits: a journalist, podcast host, editor or event asking
    for someone like Bianca or one of her live brands. Skip anything that would announce a brand
-   whose `live` is false. Skip anything that asks for money to be featured.
-4. For each fit, write a find:
-   - `source`: `bluesky`; `sourceUrl`: copy it exactly.
+   whose `live` is false. Skip anything that asks for money to be featured, and anything with
+   `looksPaid: true`.
+5. For each fit, write a find:
+   - `source`: `bluesky` with `sourceUrl` copied exactly, or `email` with `sourceRef` copied exactly.
    - `title`: what they're looking for, in a few words.
    - `request`: their words, copied, not rewritten.
    - `outlet` and `requester` if the post says them; `role`: journalist, podcast host, editor,
@@ -35,10 +43,10 @@ Run once a day at 7:15 AM (America/New_York), after the idea scout. Install: cop
      guess an address.
    - Optional `draftSubject` and `draftBody`: a short reply pitch in Bianca's voice. It is labelled
      "Drafted by Margot" and still needs her approval of the exact text.
-5. Keep at most 5, best first. Save the list as JSON to `/tmp/pitch-scout.json` and run
+6. Keep at most 5, best first. Save the list as JSON to `/tmp/pitch-scout.json` and run
    `node ~/Projects/pr-desk/scout/scout.mjs post /tmp/pitch-scout.json`. `duplicate` and
    `over limit` are fine. Anything `refused` goes in the run log.
-6. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
+7. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
 
 ## Rules
 
