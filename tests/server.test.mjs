@@ -454,3 +454,11 @@ test('events: you add, edit and follow up; Today lists follow-ups; Margot\'s key
     assert.equal((await call(base, 'PATCH', `/api/events/${e.body.id}`, { place: 'Brooklyn' })).body.place, 'Brooklyn');
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('GET /api/insights returns the funnel, coverage, mentions, objectives and events', async () => {
+  await withServer(async (base) => {
+    const r = await call(base, 'GET', '/api/insights');
+    assert.equal(r.status, 200);
+    for (const k of ['funnel', 'coverageByBrand', 'coverageByType', 'mentionsByQuarter', 'objectives', 'events', 'empty']) assert.ok(k in r.body, k);
+  });
+});

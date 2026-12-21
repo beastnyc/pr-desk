@@ -19,7 +19,7 @@ export const COMPONENTS = [
   { n: 12, key: 'public', name: 'Public affairs', view: 'work' },
   { n: 13, key: 'internal', name: 'Internal communications', view: 'work' },
   { n: 14, key: 'events', name: 'Events and experiential PR', view: 'events' },
-  { n: 15, key: 'measure', name: 'Research, measurement and evaluation', view: 'coverage' },
+  { n: 15, key: 'measure', name: 'Research, measurement and evaluation', view: 'insights' },
 ];
 
 const PITCHED = new Set(['sent', 'replied', 'booked', 'declined', 'no-reply']);

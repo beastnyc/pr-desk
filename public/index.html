@@ -43,6 +43,10 @@
       <a href="#mentions" data-view="mentions">Mentions</a>
       <a href="#crisis" data-view="crisis">Crisis room</a>
     </nav>
+    <p class="grp">Measure</p>
+    <nav class="views" aria-label="Measure">
+      <a href="#insights" data-view="insights">Insights</a>
+    </nav>
     <p class="grp">Margot</p>
     <nav class="views" aria-label="Margot">
       <a href="#margot" data-view="margot">Chat with Margot</a>
@@ -84,6 +88,20 @@
         <p class="meta" id="strategy-saved"></p>
         <button type="submit" class="primary">Save strategy</button>
       </form>
+    </section>
+
+    <section id="view-insights" data-view="insights" hidden>
+      <h1>Insights</h1>
+      <p class="hint">What's working, from what you've logged in PR Desk. Pick a brand in the sidebar to see just that brand.</p>
+      <ul id="insights-empty" class="today-list"></ul>
+      <h3 class="today-head">Pitch funnel</h3>
+      <div id="insights-funnel" class="stat-row"></div>
+      <h3 class="today-head">Coverage</h3>
+      <div id="insights-coverage" class="bar-cols"></div>
+      <h3 class="today-head">Mentions by quarter</h3>
+      <div id="insights-mentions"></div>
+      <h3 class="today-head">Strategy objectives</h3>
+      <ul id="insights-objectives" class="today-list"></ul>
     </section>
 
     <section id="view-events" data-view="events" hidden>

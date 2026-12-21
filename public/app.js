@@ -514,6 +514,7 @@ async function load() {
     await loadMentions();
     await loadStories();
     await loadEvents();
+    await loadInsights();
     renderAngles();
     contactFilters();
   } catch (err) { showError(err.message); }
@@ -539,7 +540,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions(), loadStories(), loadEvents()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions(), loadStories(), loadEvents(), loadInsights()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -888,6 +889,45 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
+function statTile(label, value, note) {
+  return el('div', { className: 'stat' }, el('span', { className: 'stat-value', textContent: value }), el('span', { className: 'stat-label', textContent: label }),
+    ...(note ? [el('span', { className: 'meta', textContent: note })] : []));
+}
+
+// One series, one hue: bar length is the count, and the count is always written beside it.
+function barList(title, rows) {
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  return el('div', { className: 'bars' }, el('h4', { textContent: title }),
+    ...(rows.length ? rows.map((r) => el('div', { className: 'bar-row', title: `${cap(r.label)}: ${r.count}` },
+      el('span', { className: 'bar-label', textContent: cap(r.label) }),
+      el('span', { className: 'bar-track' }, el('span', { className: 'bar-fill', style: `width: ${(r.count / max) * 100}%` })),
+      el('span', { className: 'bar-count', textContent: String(r.count) })))
+      : [el('p', { className: 'hint', textContent: 'Nothing logged yet.' })]));
+}
+
+async function loadInsights() {
+  const brandId = $('brand-switch').value;
+  const i = await api('GET', `/api/insights${brandId ? `?brand=${encodeURIComponent(brandId)}` : ''}`);
+  $('insights-empty').replaceChildren(...i.empty.map((line) => el('li', { className: 'hint', textContent: line })));
+  const rate = (n) => (n === null ? 'n/a' : `${n}%`);
+  $('insights-funnel').replaceChildren(
+    statTile('Pitches out', String(i.funnel.pitched)),
+    statTile('Got a reply', String(i.funnel.replied), `${rate(i.funnel.replyRate)} reply rate`),
+    statTile('Booked', String(i.funnel.booked), `${rate(i.funnel.bookRate)} of pitches`),
+    statTile('Events done', String(i.events.done), `${i.events.upcoming} upcoming`));
+  $('insights-coverage').replaceChildren(barList('By brand', i.coverageByBrand), barList('By type', i.coverageByType));
+  // Sentiment is a small table, not a chart: four quarters, three counts, read across.
+  $('insights-mentions').replaceChildren(el('table', { className: 'insights-table' },
+    el('thead', {}, el('tr', {}, ...['Quarter', 'Positive', 'Neutral', 'Negative'].map((h) => el('th', { textContent: h, scope: 'col' })))),
+    el('tbody', {}, ...i.mentionsByQuarter.map((q) => el('tr', {},
+      el('th', { scope: 'row', textContent: q.quarter }),
+      ...['positive', 'neutral', 'negative'].map((k) => el('td', { textContent: String(q[k]) })))))));
+  fillList('insights-objectives', i.objectives.map((o) => el('li', { className: `pitch objective${o.daysLeft !== null && o.daysLeft < 0 ? ' past' : ''}` },
+    el('span', { className: 'kind', textContent: o.brand }),
+    el('strong', { textContent: o.text }),
+    el('span', { className: 'st', textContent: o.by ? `${shortDay(o.by)} ${o.by.slice(0, 4)} · ${o.state}` : o.state }))), 'No objectives yet.');
+}
+
 const EVENT_STATE = { upcoming: 'Upcoming', done: 'Done', cancelled: 'Cancelled' };
 const openPrep = new Set(); // events whose checklist you have open, kept open across redraws
 
@@ -1120,7 +1160,7 @@ $('reputation-check').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['overview', 'today', 'strategy', 'stories', 'work', 'events', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'terms', 'margot'];
+const VIEWS = ['overview', 'today', 'strategy', 'stories', 'work', 'events', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'insights', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

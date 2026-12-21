@@ -377,3 +377,20 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 /* Events: a plain prep checklist. */
 .checklist { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
 .event.done, .event.cancelled { opacity: .7; }
+
+/* Insights: stat tiles, thin single-hue bars with the count written beside them, and a plain table. */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.stat-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-label { font-size: 14px; }
+.bar-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+.bars h4 { margin: 0 0 8px; font-size: 14px; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 140px) 1fr 3ch; align-items: center; gap: 10px; padding: 4px 0; }
+.bar-label { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 10px; }
+.bar-fill { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--mochi-strong); }
+.bar-count { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.insights-table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.insights-table th, .insights-table td { padding: 6px 14px; text-align: right; border-bottom: 1px solid var(--line); }
+.insights-table th:first-child { text-align: left; }
+.objective.past .st { color: var(--danger); }

@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'stories', 'board', 'work', 'events', 'coverage', 'deck', 'contacts', 'mentions', 'crisis', 'margot']);
+  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'stories', 'board', 'work', 'events', 'coverage', 'deck', 'contacts', 'mentions', 'crisis', 'insights', 'margot']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -91,7 +91,7 @@ test('your research terms have their own screen, marked private', () => {
 
 test('the sidebar is grouped like the 15-component plan', () => {
   const groups = [...html.matchAll(/<p class="grp">([^<]+)<\/p>/g)].map((m) => m[1]);
-  assert.deepEqual(groups, ['Strategy', 'Media and visibility', 'Relationships', 'Reputation', 'Margot']);
+  assert.deepEqual(groups, ['Strategy', 'Media and visibility', 'Relationships', 'Reputation', 'Measure', 'Margot']);
   assert.match(html, /<section id="view-overview" data-view="overview"[\s\S]*<ul id="overview-list"/);
 });
 
@@ -142,4 +142,10 @@ test('Events sits under Media and visibility after Work, and Today has event fol
   assert.match(view, /<ul id="event-list"/);
   assert.match(view, /<form id="event-form"[\s\S]*name="title"[\s\S]*name="date" type="date"[\s\S]*name="role"[\s\S]*name="place"[\s\S]*name="url" type="url"/);
   assert.match(html, /<ul id="today-events" class="today-list">/);
+});
+
+test('Insights has its own Measure group, with funnel, coverage, mentions, objectives and a table view', () => {
+  assert.match(html, /<p class="grp">Measure<\/p>\s*<nav class="views" aria-label="Measure">\s*<a href="#insights" data-view="insights">Insights<\/a>/);
+  const view = html.slice(html.indexOf('<section id="view-insights"'), html.indexOf('</section>', html.indexOf('<section id="view-insights"')));
+  for (const id of ['insights-funnel', 'insights-coverage', 'insights-mentions', 'insights-objectives', 'insights-empty']) assert.match(view, new RegExp(`id="${id}"`), id);
 });
