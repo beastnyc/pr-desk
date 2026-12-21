@@ -157,57 +157,7 @@ $('contact-form').addEventListener('submit', async (event) => {
     });
     form.reset();
     $('add-contact').open = false;
-    await $('project-filter').addEventListener('change', () => loadBoard().catch((err) => showError(err.message)));
-
-$('pitch-form').elements.contactId.addEventListener('change', async (event) => {
-  const id = event.target.value;
-  $('pitch-warnings').replaceChildren();
-  if (!id) return;
-  try {
-    const warnings = await api('GET', `/api/contacts/${id}/warnings`);
-    $('pitch-warnings').replaceChildren(...warnings.map((w) => el('p', { className: 'warn', textContent: w.message })));
-  } catch (err) { showError(err.message); }
-});
-
-$('pitch-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  const f = new FormData(form);
-  try {
-    await api('POST', '/api/pitches', {
-      contactId: f.get('contactId'), project: f.get('project'), angleId: f.get('angleId'),
-      subject: f.get('subject'), body: f.get('body'),
-    });
-    form.reset();
-    $('pitch-warnings').replaceChildren();
-    $('new-pitch').open = false;
     await load();
-  } catch (err) { showError(err.message); }
-});
-
-$('angle-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  const f = new FormData(form);
-  try {
-    await api('POST', '/api/angles', {
-      project: f.get('project'), title: f.get('title'), hook: f.get('hook'), story: f.get('story'),
-      proofPoints: split(f.get('proofPoints')),
-    });
-    form.reset();
-    await load();
-  } catch (err) { showError(err.message); }
-});
-
-function showTab() {
-  const tab = location.hash === '#contacts' ? 'contacts' : 'pitches';
-  $('pitches').hidden = tab !== 'pitches';
-  $('contacts').hidden = tab !== 'contacts';
-  for (const a of document.querySelectorAll('.tabs a')) a.classList.toggle('active', a.hash === `#${tab}`);
-}
-window.addEventListener('hashchange', showTab);
-showTab();
-load();
   } catch (err) { showError(err.message); }
 });
 
