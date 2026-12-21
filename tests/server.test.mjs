@@ -222,3 +222,15 @@ test('Margot files finds with her key; you Use or Dismiss them; Margot cannot Us
     assert.equal((await call(base, 'GET', '/health')).body.counts.opportunities, 2);
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('coverage API: add, list newest first, edit', async () => {
+  await withServer(async (base) => {
+    const brand = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal' })).body;
+    const a = await call(base, 'POST', '/api/coverage', { brandId: brand.id, outlet: 'A', title: 'First', date: '2026-12-01', type: 'article' });
+    assert.equal(a.status, 201);
+    await call(base, 'POST', '/api/coverage', { brandId: brand.id, outlet: 'B', title: 'Second', date: '2026-12-10', type: 'podcast' });
+    assert.deepEqual((await call(base, 'GET', '/api/coverage')).body.map((c) => c.title), ['Second', 'First']);
+    assert.equal((await call(base, 'PATCH', `/api/coverage/${a.body.id}`, { title: 'First, fixed' })).body.title, 'First, fixed');
+    assert.equal((await call(base, 'POST', '/api/coverage', { outlet: 'x' })).status, 400);
+  });
+});

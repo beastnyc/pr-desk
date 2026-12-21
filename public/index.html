@@ -22,6 +22,10 @@
       <a href="#contacts" data-view="contacts">Contacts</a>
       <a href="#angles" data-view="angles">Brands and angles</a>
     </nav>
+    <p class="grp">Press</p>
+    <nav class="views" aria-label="Press screens">
+      <a href="#coverage" data-view="coverage">Coverage</a>
+    </nav>
   </aside>
   <main>
     <p id="error" role="alert" hidden></p>
@@ -120,6 +124,34 @@
           <label>Press email <input name="pressEmail" type="email" autocomplete="off"></label>
           <label>Bio <textarea name="bio" rows="4"></textarea></label>
           <button type="submit" class="primary">Save brand</button>
+        </form>
+      </details>
+    </section>
+    <section id="view-coverage" data-view="coverage" hidden>
+      <h2>Coverage</h2>
+      <p class="hint">Pieces that ran, newest first. The press kit's "As seen in" and the pitch deck come from here.</p>
+      <ul id="coverage-list" class="today-list"></ul>
+      <details id="add-coverage">
+        <summary><h2>Log coverage</h2></summary>
+        <form id="coverage-form">
+          <input type="hidden" name="pitchId">
+          <p id="coverage-pitch" class="hint" hidden></p>
+          <label>Brand <select name="brandId"></select></label>
+          <label>Outlet <input name="outlet" autocomplete="off" required placeholder="Publication, podcast or event"></label>
+          <label>Title <input name="title" autocomplete="off" required placeholder="Headline or episode title"></label>
+          <label>Link <input name="url" type="url" autocomplete="off" placeholder="https://"></label>
+          <label>Date it ran <input name="date" type="date" required></label>
+          <label>Type
+            <select name="type">
+              <option value="article">Article</option>
+              <option value="podcast">Podcast</option>
+              <option value="quote">Quote</option>
+              <option value="mention">Mention</option>
+              <option value="video">Video</option>
+              <option value="talk">Talk</option>
+            </select>
+          </label>
+          <button type="submit" class="primary">Save coverage</button>
         </form>
       </details>
     </section>

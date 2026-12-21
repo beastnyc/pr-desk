@@ -121,6 +121,11 @@ function pitchCard(p) {
     }
     row.append(b);
   }
+  if (p.status === 'booked') {
+    const log = el('button', { type: 'button', className: 'primary', textContent: 'Log coverage' });
+    log.addEventListener('click', () => startCoverage(p));
+    row.append(log);
+  }
   if (p.history.length > 1) {
     const undo = el('button', { type: 'button', textContent: 'Undo' });
     undo.addEventListener('click', async () => {
@@ -232,6 +237,36 @@ async function loadToday() {
   fillList('today-no-reply', t.noReplyDue.map((p) => followUpCard(p, true)), 'Nothing to close.');
 }
 
+const COVERAGE_TYPE = { article: 'Article', podcast: 'Podcast', quote: 'Quote', mention: 'Mention', video: 'Video', talk: 'Talk' };
+
+function coverageCard(c) {
+  const card = el('li', { className: 'pitch coverage' },
+    el('span', { className: 'kind', textContent: [c.brand?.name, COVERAGE_TYPE[c.type]].filter(Boolean).join(' · ') }),
+    el('strong', {}, c.url ? safeLink(c.url, c.title) : c.title),
+    el('span', { className: 'meta', textContent: `${c.outlet} · ${shortDay(c.date)} ${c.date.slice(0, 4)}` }));
+  if (c.pitch) card.append(el('span', { className: 'meta', textContent: `From your pitch: ${c.pitch.subject}` }));
+  return card;
+}
+
+async function loadCoverage() {
+  const brandId = $('brand-switch').value;
+  const list = await api('GET', '/api/coverage' + (brandId ? `?brand=${encodeURIComponent(brandId)}` : ''));
+  fillList('coverage-list', list.map(coverageCard), 'No coverage logged yet. When a booked pitch runs, log it here.');
+}
+
+function startCoverage(p) {
+  const form = $('coverage-form');
+  form.reset();
+  form.elements.pitchId.value = p.id;
+  form.elements.brandId.value = p.brandId;
+  form.elements.outlet.value = p.contact?.outlet ?? '';
+  form.elements.date.value = today();
+  $('coverage-pitch').textContent = `For your pitch: ${p.subject}`;
+  $('coverage-pitch').hidden = false;
+  $('add-coverage').open = true;
+  location.hash = '#coverage';
+}
+
 const BRAND_STATUS = { 'in progress': 'In progress', 'launching soon': 'Launching soon', live: 'Live' };
 const options = (list, label, empty) => [
   ...(empty ? [el('option', { value: '', textContent: empty })] : []),
@@ -247,7 +282,7 @@ function renderBrands() {
   const current = $('brand-switch').value || localStorage.getItem('pr-desk-brand') || '';
   fill($('brand-switch'), brands, (b) => b.name, 'All brands');
   $('brand-switch').value = brands.some((b) => b.id === current) ? current : '';
-  for (const form of ['pitch-form', 'angle-form']) {
+  for (const form of ['pitch-form', 'angle-form', 'coverage-form']) {
     const select = $(form).elements.brandId;
     fill(select, brands, (b) => (b.kind === 'personal' ? `${b.name} (personal)` : b.name), 'Pick a brand');
     if (!select.value && $('brand-switch').value) select.value = $('brand-switch').value;
@@ -295,6 +330,7 @@ async function load() {
     renderContactPicker();
     await loadBoard();
     await loadToday();
+    await loadCoverage();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -322,7 +358,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -338,6 +374,22 @@ $('brand-form').addEventListener('submit', async (event) => {
     });
     form.reset();
     $('add-brand').open = false;
+    await load();
+  } catch (err) { showError(err.message); }
+});
+
+$('coverage-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const f = new FormData(form);
+  try {
+    await api('POST', '/api/coverage', {
+      pitchId: f.get('pitchId'), brandId: f.get('brandId'), outlet: f.get('outlet'), title: f.get('title'),
+      url: f.get('url'), date: f.get('date'), type: f.get('type'),
+    });
+    form.reset();
+    $('coverage-pitch').hidden = true;
+    $('add-coverage').open = false;
     await load();
   } catch (err) { showError(err.message); }
 });
@@ -382,7 +434,7 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['today', 'board', 'contacts', 'angles'];
+const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

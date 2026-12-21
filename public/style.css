@@ -299,3 +299,4 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .pitch .actions .sent-on { flex-basis: 100%; }
 .pitch .actions .sent-on input { flex: 1; }
 .today-list .pitch { align-content: start; }
+.pitch a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
