@@ -31,6 +31,10 @@
     <nav class="views" aria-label="Crisis screens">
       <a href="#crisis" data-view="crisis">Crisis room</a>
     </nav>
+    <p class="grp">Margot</p>
+    <nav class="views" aria-label="Margot">
+      <a href="#margot" data-view="margot">Chat with Margot</a>
+    </nav>
   </aside>
   <main>
     <p id="error" role="alert" hidden></p>
@@ -238,6 +242,19 @@
         <summary><h2>Past crises</h2></summary>
         <ul id="crisis-past" class="today-list"></ul>
       </details>
+    </section>
+
+    <section id="view-margot" data-view="margot" hidden>
+      <h1>Chat with Margot</h1>
+      <p class="hint">Ask her for ideas, finds or a first draft. Her drafts land in PR Desk marked as hers. She never approves or sends anything; that stays with you.</p>
+      <p id="chat-off" class="warn" hidden>Margot chat isn't set up on this computer yet.</p>
+      <ol id="chat-log" class="chat-log" aria-live="polite"></ol>
+      <p id="chat-error" class="warn" role="alert" hidden></p>
+      <form id="chat-form" class="chat-form">
+        <label class="sr-only" for="chat-text">Message to Margot</label>
+        <textarea id="chat-text" name="text" rows="3" maxlength="4000" placeholder="Which podcasts would fit my learning-in-public angle?" required></textarea>
+        <button type="submit">Send to Margot</button>
+      </form>
     </section>
   </main>
   </div>

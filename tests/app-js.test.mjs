@@ -8,7 +8,7 @@ const count = (re) => (src.match(re) ?? []).length;
 // Guards against a handler being wired up inside another handler, which made every
 // later save run twice (found 2026-12-21: adding a contact re-registered the pitch form).
 test('each form and control is wired up exactly once, at the top level', () => {
-  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form']) {
+  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form']) {
     const re = new RegExp(`^\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'gm');
     const all = new RegExp(`\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'g');
     assert.equal(count(all), count(re), `${id}: a listener is registered somewhere other than the top level`);
@@ -85,7 +85,7 @@ test('the Crisis room loads its state, approves statements by hand, and Today sh
   assert.match(src, /'Use in this crisis'/);
   assert.match(src, /\$\('today-paused'\)\.hidden = !t\.paused;/);
   assert.match(src, /await loadCrisis\(\);/);
-  for (const f of ['crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form']) {
+  for (const f of ['crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form']) {
     assert.equal(count(new RegExp(`^\\$\\('${f}'\\)\\.addEventListener\\('submit'`, 'gm')), 1, f);
   }
 });
@@ -100,4 +100,13 @@ test('the deck offers only live brands, builds slides from /api/deck, and prints
   assert.match(src, /brands\.filter\(\(b\) => b\.status === 'live'\)/);
   assert.match(src, /api\('GET', `\/api\/deck\?/);
   assert.match(src, /\$\('deck-print'\)\.addEventListener\('click', \(\) => window\.print\(\)\);/);
+});
+
+test("the chat shows Margot's words as text, never as HTML, and keeps the message on failure", () => {
+  const fn = src.slice(src.indexOf('function chatBubble('), src.indexOf('}\n', src.indexOf('function chatBubble(')));
+  assert.match(fn, /textContent/);
+  assert.doesNotMatch(fn, /innerHTML/);
+  const handler = src.slice(src.indexOf("$('chat-form').addEventListener"));
+  assert.match(handler.slice(0, 1200), /catch[\s\S]*chat-error/);
+  assert.match(handler.slice(0, 1200), /reset\(\)/, 'the box is cleared only after a reply arrives');
 });
