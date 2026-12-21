@@ -392,3 +392,31 @@ test('work: you add and edit; Margot can only add ideas', async () => {
     assert.equal((await (await go('GET', '/api/work?part=thought')).json()).length, 2);
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('mentions: you log and edit; Margot files with her key but cannot edit, mark seen, or change the watch list', async () => {
+  await withKeyServer('k', async (base) => {
+    const me = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' })).body;
+    const mine = await call(base, 'POST', '/api/mentions', { url: 'https://example.com/a', title: 'Roundup', sentiment: 'positive', brandId: me.id });
+    assert.equal(mine.status, 201);
+    assert.equal((await call(base, 'POST', '/api/mentions', { url: 'http://example.com/b', title: 'x', sentiment: 'neutral' })).status, 400);
+    assert.equal((await bearer(base, '/api/margot/mentions', 'wrong', { url: 'https://example.com/c', title: 'x', sentiment: 'neutral' })).status, 401);
+    const hers = await bearer(base, '/api/margot/mentions', 'k', { url: 'https://example.com/c', title: 'Forum thread', sentiment: 'neutral', brandId: me.id });
+    assert.equal(hers.status, 201);
+    const hersBody = hers.body;
+    assert.equal(hersBody.filedBy, 'margot');
+    assert.equal((await bearer(base, `/api/mentions/${hersBody.id}`, 'k', { status: 'seen' }, 'PATCH')).status, 403);
+    assert.equal((await call(base, 'PATCH', `/api/mentions/${hersBody.id}`, { status: 'seen', sentiment: 'negative' })).body.sentiment, 'negative');
+    const list = await call(base, 'GET', `/api/mentions?brand=${me.id}`);
+    assert.equal(list.body.mentions.length, 2);
+    assert.equal(list.body.reputation.counts.negative, 1);
+    assert.equal(list.body.reputation.checkDue, true);
+    assert.equal((await bearer(base, '/api/mentions/watch', 'k', { names: ['x'] }, 'PUT')).status, 403);
+    assert.deepEqual((await call(base, 'PUT', '/api/mentions/watch', { names: ['Bianca East'] })).body.names, ['Bianca East']);
+    assert.deepEqual((await call(base, 'GET', '/api/mentions/watch')).body.names, ['Bianca East']);
+    assert.equal((await bearer(base, '/api/mentions/check', 'k', { notes: 'x' })).status, 403);
+    assert.equal((await call(base, 'POST', '/api/mentions/check', { notes: 'Fine' })).status, 201);
+    assert.equal((await call(base, 'GET', '/api/mentions')).body.reputation.checkDue, false);
+    const crises = await call(base, 'GET', '/api/crisis');
+    assert.equal(crises.body.open ?? null, null);
+  });
+});

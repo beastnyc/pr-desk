@@ -1,4 +1,5 @@
 import { contactGroup } from './contacts.js';
+import { reputationOf } from './mentions.js';
 
 // The 15 parts of PR, each with a one-line status from what PR Desk holds.
 // Parts not built yet say what's coming, so the Overview is honest about gaps.
@@ -7,7 +8,7 @@ export const COMPONENTS = [
   { n: 2, key: 'positioning', name: 'Brand positioning', view: 'angles' },
   { n: 3, key: 'media', name: 'Media relations', view: 'board' },
   { n: 4, key: 'publicity', name: 'Publicity', view: 'today' },
-  { n: 5, key: 'reputation', name: 'Reputation management', coming: 'a mentions log and a quarterly reputation check' },
+  { n: 5, key: 'reputation', name: 'Reputation management', view: 'mentions' },
   { n: 6, key: 'thought', name: 'Thought leadership', view: 'work' },
   { n: 7, key: 'content', name: 'Content and storytelling', coming: 'a story bank of your stories, tagged to brands and angles' },
   { n: 8, key: 'digital', name: 'Digital and social PR', view: 'work' },
@@ -51,7 +52,16 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
     return items.length ? `${count(items.length, 'piece of work', 'pieces of work')}, ${items.filter((w) => w.status === 'in progress').length} in progress` : 'Nothing yet';
   };
   const people = (group, one, many) => count((data.contacts ?? []).filter((c) => contactGroup(c.role) === group).length, one, many);
+  const rep = reputationOf(data, { today, brandId });
+  const repCount = rep.counts.positive + rep.counts.neutral + rep.counts.negative;
+  const reputation = [
+    repCount ? count(repCount, 'mention') + ' this quarter' : 'No mentions logged this quarter',
+    rep.counts.negative ? `${rep.counts.negative} negative` : null,
+    rep.newFromMargot ? `${rep.newFromMargot} new from Margot` : null,
+    rep.checkDue ? 'quarterly check due' : 'checked this quarter',
+  ].filter(Boolean).join(' · ');
   const live = {
+    reputation,
     strategy,
     digital: `${workOf('digital')} · posts live in Publishing Desk`,
     creators: `${people('creators', 'creator')} · ${workOf('creators')}`,

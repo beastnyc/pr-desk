@@ -363,3 +363,10 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .chips button.on { background: var(--me); color: var(--me-ink); border-color: var(--me); }
 .work-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
 .work.closed { opacity: .6; }
+
+/* Mentions: a quiet edge says how it read. */
+.mention { border-left: 3px solid var(--line); }
+.mention.positive { border-left-color: var(--mochi-strong); }
+.mention.negative { border-left-color: var(--danger); }
+#reputation-check { margin: 12px 0 16px; }
+#reputation-check h2 { margin: 0 0 6px; }

@@ -22,6 +22,7 @@ import { createTerms } from './terms.js';
 import { overviewOf } from './overview.js';
 import { saveStrategy, strategyOf } from './strategy.js';
 import { addWork, editWork, listWork } from './work.js';
+import { addMention, editMention, listMentions, reputationOf, saveReputationCheck, saveWatch, watchOf } from './mentions.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
@@ -256,6 +257,46 @@ export function createServer({
       if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change work items');
       const body = await readJson(req);
       return send(res, 200, await mutate((data) => editWork(data, workItem[1], body, { now })));
+    }
+    if (pathname === '/api/mentions') {
+      if (req.method === 'GET') {
+        const data = await store.load();
+        const brandId = searchParams.get('brand') || undefined;
+        const today = now().toLocaleDateString('en-CA');
+        return send(res, 200, { mentions: listMentions(data, { brandId }), reputation: reputationOf(data, { today, brandId }) });
+      }
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addMention(data, body, { now })));
+      }
+    }
+    if (pathname === '/api/margot/mentions') {
+      if (!margotKey) throw new InputError(503, 'Margot key is not set on this server');
+      if (!keyMatches(bearerOf(req), margotKey)) throw new InputError(401, 'Wrong or missing Margot key');
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addMention(data, body, { now, by: 'margot' })));
+      }
+    }
+    if (pathname === '/api/mentions/watch') {
+      if (req.method === 'GET') return send(res, 200, watchOf(await store.load()));
+      if (req.method === 'PUT') {
+        // The names Margot searches are yours to pick.
+        if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change which names she searches');
+        const body = await readJson(req);
+        return send(res, 200, await mutate((data) => saveWatch(data, body)));
+      }
+    }
+    if (pathname === '/api/mentions/check' && req.method === 'POST') {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'The reputation check is yours');
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => saveReputationCheck(data, body, { now })));
+    }
+    const mention = pathname.match(/^\/api\/mentions\/([\w-]+)$/);
+    if (mention && req.method === 'PATCH') {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change mentions');
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editMention(data, mention[1], body, { now })));
     }
     const strat = pathname.match(/^\/api\/strategy\/([\w-]+)$/);
     if (strat && req.method === 'GET') return send(res, 200, strategyOf(await store.load(), strat[1]));

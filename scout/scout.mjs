@@ -9,6 +9,8 @@
 //   node scout/scout.mjs post finds.json    -> sends Margot's finds to PR Desk (at most 5 a day are kept)
 //   node scout/scout.mjs finds              -> open finds, marked needsNotes if requirements or ideas are missing
 //   node scout/scout.mjs note notes.json    -> adds requirements and ideas to finds already filed
+//   node scout/scout.mjs mentions           -> web searches for the names Bianca approved (none set = none)
+//   node scout/scout.mjs post-mentions m.json -> files mentions Margot found (at most 5 a day are kept)
 //   node scout/scout.mjs done               -> records this run, so tomorrow starts here
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { fromBluesky } from './requests.mjs';
 import { PAID, fromMessages, readMailbox } from './digests.mjs';
 import { webQueries } from './web.mjs';
+import { mentionQueries } from '../mentions.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -89,6 +92,25 @@ export async function noteFinds({ deskUrl, key, notes }) {
   return report;
 }
 
+// Only the names Bianca put on her watch list; with none, there is nothing to search.
+export async function mentionSearches({ deskUrl }) {
+  return mentionQueries({ mentionWatch: await getJson(`${deskUrl}/api/mentions/watch`) });
+}
+
+export async function postMentions({ deskUrl, key, mentions }) {
+  const report = [];
+  for (const m of mentions) {
+    const res = await fetch(`${deskUrl}/api/margot/mentions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify(m),
+    });
+    const body = await res.json().catch(() => ({}));
+    report.push({ title: m.title, result: RESULT[res.status] ?? `refused: ${body.error ?? res.status}` });
+  }
+  return report;
+}
+
 export async function readState(file, now = new Date()) {
   try {
     return new Date(JSON.parse(await readFile(file, 'utf8')).lastRun);
@@ -136,11 +158,16 @@ async function main([cmd, arg]) {
   } else if (cmd === 'note') {
     if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
     out = await noteFinds({ deskUrl, key: env.PR_DESK_MARGOT_KEY, notes: JSON.parse(await readFile(arg, 'utf8')) });
+  } else if (cmd === 'mentions') {
+    out = await mentionSearches({ deskUrl });
+  } else if (cmd === 'post-mentions') {
+    if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
+    out = await postMentions({ deskUrl, key: env.PR_DESK_MARGOT_KEY, mentions: JSON.parse(await readFile(arg, 'utf8')) });
   } else if (cmd === 'done') {
     await writeState(STATE);
     out = { recorded: STATE };
   } else {
-    console.error('Usage: scout.mjs context | requests | digests [file] | queries | post <finds.json> | finds | note <notes.json> | done');
+    console.error('Usage: scout.mjs context | requests | digests [file] | queries | post <finds.json> | finds | note <notes.json> | mentions | post-mentions <mentions.json> | done');
     process.exit(2);
   }
   console.log(JSON.stringify(out, null, 2));

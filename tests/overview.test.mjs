@@ -92,3 +92,20 @@ test('people and partners count toward their parts, and media counts only press 
   assert.equal(by.public.summary, '1 policymaker or institution · Nothing yet');
   assert.equal(by.internal.summary, '1 team member · Nothing yet');
 });
+
+test('reputation is live once mentions exist: this quarter by sentiment, and whether the check is due', () => {
+  const d = data();
+  let rep = overviewOf(d, { today: '2026-12-21' }).find((c) => c.key === 'reputation');
+  assert.equal(rep.state, 'live');
+  assert.equal(rep.view, 'mentions');
+  assert.equal(rep.summary, 'No mentions logged this quarter · quarterly check due');
+  d.mentions = [
+    { id: 'm1', brandId: 'b1', on: '2026-12-01', sentiment: 'positive', status: 'seen' },
+    { id: 'm2', brandId: 'b1', on: '2026-11-01', sentiment: 'negative', status: 'new' },
+    { id: 'm3', brandId: 'b2', on: '2026-06-01', sentiment: 'negative', status: 'seen' },
+  ];
+  d.reputationChecks = [{ quarter: '2026-Q4', at: '2026-12-20T10:00:00Z', notes: '', counts: {} }];
+  rep = overviewOf(d, { today: '2026-12-21' }).find((c) => c.key === 'reputation');
+  assert.equal(rep.summary, '2 mentions this quarter · 1 negative · 1 new from Margot · checked this quarter');
+  assert.equal(rep.alert, false);
+});
