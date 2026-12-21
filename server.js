@@ -6,6 +6,7 @@ import { addContact, editContact, pitchWarnings } from './contacts.js';
 import { InputError } from './errors.js';
 import { addAngle, editAngle } from './angles.js';
 import { addBrand, editBrand } from './brands.js';
+import { markFollowedUp, todayOf } from './today.js';
 import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
@@ -96,7 +97,16 @@ export function createServer({
     if (pathname === '/api/board' && req.method === 'GET') {
       return send(res, 200, boardOf(await store.load(), { brandId: searchParams.get('brand') || undefined }));
     }
-    const pitch = pathname.match(/^\/api\/pitches\/([\w-]+)(?:\/(status|undo|approve))?$/);
+    if (pathname === '/api/today' && req.method === 'GET') {
+      // "Today" is the Mini's own calendar date (its local time zone).
+      const today = now().toLocaleDateString('en-CA');
+      return send(res, 200, todayOf(await store.load(), { today, brandId: searchParams.get('brand') || undefined }));
+    }
+    const pitch = pathname.match(/^\/api\/pitches\/([\w-]+)(?:\/(status|undo|approve|followed-up))?$/);
+    if (pitch && req.method === 'POST' && pitch[2] === 'followed-up') {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => markFollowedUp(data, pitch[1], body, { now })));
+    }
     if (pitch && req.method === 'PATCH' && !pitch[2]) {
       const body = await readJson(req);
       return send(res, 200, await mutate((data) => editPitch(data, pitch[1], body, { now })));

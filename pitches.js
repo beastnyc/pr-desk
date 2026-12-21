@@ -2,6 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 import { pitchWarnings } from './contacts.js';
 import { requireBrand } from './brands.js';
+import { addWorkingDays, isDay } from './dates.js';
+
+// Default wait before a follow-up is due.
+export const FOLLOW_UP_WORKING_DAYS = 5;
 
 export const STATUSES = ['idea', 'draft', 'ready', 'sent', 'replied', 'booked', 'declined', 'no-reply'];
 // Where you can move a pitch by hand. "ready" is missing on purpose: only your
@@ -22,9 +26,8 @@ const matchesApproval = (p) => Boolean(p.approvedFingerprint) && p.approvedFinge
 
 const EDITABLE = new Set(['idea', 'draft', 'ready']);
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
-const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
-function find(data, id) {
+export function findPitch(data, id) {
   const pitch = data.pitches.find((p) => p.id === id);
   if (!pitch) throw new InputError(404, 'No pitch with that id');
   return pitch;
@@ -57,7 +60,7 @@ export function addPitch(data, body = {}, { now = () => new Date(), newId = rand
 }
 
 export function editPitch(data, id, body = {}, { now = () => new Date() } = {}) {
-  const pitch = find(data, id);
+  const pitch = findPitch(data, id);
   if (!EDITABLE.has(pitch.status)) throw new InputError(409, 'A pitch that has gone out can no longer be edited');
   const has = (k) => Object.hasOwn(body, k);
   if (has('brandId')) pitch.brandId = requireBrand(data, text(body.brandId)).id;
@@ -79,7 +82,7 @@ export function editPitch(data, id, body = {}, { now = () => new Date() } = {}) 
 }
 
 export function setStatus(data, id, body = {}, { now = () => new Date() } = {}) {
-  const pitch = find(data, id);
+  const pitch = findPitch(data, id);
   const to = body.status;
   if (!STATUSES.includes(to)) throw new InputError(400, `Status must be one of: ${STATUSES.join(', ')}`);
   if (to === 'ready') throw new InputError(409, 'Only your approval of the exact text makes a pitch ready');
@@ -89,6 +92,12 @@ export function setStatus(data, id, body = {}, { now = () => new Date() } = {}) 
     if (!matchesApproval(pitch)) throw new InputError(409, 'The text changed since you approved it; approve it again first');
     if (!isDay(body.sentOn)) throw new InputError(400, 'Give the date you sent it (YYYY-MM-DD)');
     pitch.sentAt = new Date(`${body.sentOn}T12:00:00Z`).toISOString();
+    pitch.followUpOn = addWorkingDays(body.sentOn, FOLLOW_UP_WORKING_DAYS);
+    pitch.followUps = 0;
+  }
+  if (to === 'sent' && pitch.status === 'replied') {
+    pitch.followUpOn = addWorkingDays(now().toISOString().slice(0, 10), FOLLOW_UP_WORKING_DAYS);
+    pitch.followUps = 0;
   }
   if (to === 'draft') pitch.approvedFingerprint = null;
   move(pitch, to, now().toISOString());
@@ -96,10 +105,18 @@ export function setStatus(data, id, body = {}, { now = () => new Date() } = {}) 
 }
 
 export function undoStatus(data, id, { now = () => new Date() } = {}) {
-  const pitch = find(data, id);
+  const pitch = findPitch(data, id);
   if (pitch.history.length < 2) throw new InputError(409, 'Nothing to undo');
   const undone = pitch.history.pop();
-  if (undone.status === 'sent' && pitch.history.at(-1).status === 'ready') pitch.sentAt = null;
+  if (undone.followUp) {
+    pitch.followUps = 0;
+    pitch.followedUpOn = null;
+    pitch.followUpOn = undone.prevFollowUpOn ?? null;
+  } else if (undone.status === 'sent' && pitch.history.at(-1).status === 'ready') {
+    pitch.sentAt = null;
+    pitch.followUpOn = null;
+    pitch.followUps = 0;
+  }
   pitch.status = pitch.history.at(-1).status;
   pitch.updatedAt = now().toISOString();
   return pitch;
@@ -112,28 +129,30 @@ export function mailtoFor(data, pitch) {
   return `mailto:${contact.email}?${q}`;
 }
 
+export function decoratePitch(data, p) {
+  const c = data.contacts.find((x) => x.id === p.contactId);
+  const brand = data.brands.find((b) => b.id === p.brandId);
+  return {
+    ...p,
+    contact: c ? { id: c.id, name: c.name, outlet: c.outlet, email: c.email } : null,
+    brand: brand ? { id: brand.id, name: brand.name } : null,
+    angle: p.angleId ? data.angles.find((a) => a.id === p.angleId)?.title ?? null : null,
+    mailto: mailtoFor(data, p),
+  };
+}
+
 export function boardOf(data, { brandId } = {}) {
-  const contacts = new Map(data.contacts.map((c) => [c.id, c]));
-  const angles = new Map(data.angles.map((a) => [a.id, a]));
-  const brands = new Map(data.brands.map((b) => [b.id, b]));
   const columns = Object.fromEntries(STATUSES.map((s) => [s, []]));
   for (const p of data.pitches) {
     if (brandId && p.brandId !== brandId) continue;
-    const c = contacts.get(p.contactId);
-    columns[p.status].push({
-      ...p,
-      contact: c ? { id: c.id, name: c.name, outlet: c.outlet, email: c.email } : null,
-      brand: brands.has(p.brandId) ? { id: p.brandId, name: brands.get(p.brandId).name } : null,
-      angle: p.angleId ? angles.get(p.angleId)?.title ?? null : null,
-      mailto: mailtoFor(data, p),
-    });
+    columns[p.status].push(decoratePitch(data, p));
   }
   for (const list of Object.values(columns)) list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return { columns };
 }
 
 export function approvePitch(data, id, { now = () => new Date() } = {}) {
-  const pitch = find(data, id);
+  const pitch = findPitch(data, id);
   if (pitch.status !== 'draft') throw new InputError(409, `Only a draft can be approved (this one is ${pitch.status})`);
   if (!(pitch.subject && pitch.body)) throw new InputError(409, 'Write a subject and body first');
   const at = now().toISOString();

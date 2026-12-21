@@ -44,3 +44,12 @@ test('idea, draft and ready cards have an Edit text form that saves with PATCH',
   assert.match(src, /api\('PATCH', `\/api\/pitches\/\$\{p\.id\}`, \{ subject: [^,]+, body: [^}]+\}\)/);
   assert.match(src, /Saving changes moves it back to Draft/);
 });
+
+test('Today loads from /api/today and offers one follow-up and closing as no reply', () => {
+  assert.equal(count(/^async function loadToday\(/gm), 1);
+  assert.match(src, /api\('GET', '\/api\/today'/);
+  assert.match(src, /\/followed-up`, \{ on: /);
+  assert.match(src, /'I followed up'/);
+  assert.match(src, /'Close as no reply'/);
+  assert.match(src, /await loadToday\(\);/);
+});

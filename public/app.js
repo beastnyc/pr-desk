@@ -148,6 +148,55 @@ async function loadBoard() {
     : [el('p', { className: 'hint', textContent: 'No pitches yet. Start one below.' })]));
 }
 
+const shortDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+function followUpCard(p, closing) {
+  const who = p.contact ? [p.contact.name, p.contact.outlet].filter(Boolean).join(' · ') : 'Unknown contact';
+  const card = el('li', { className: 'pitch sent' },
+    el('span', { className: 'kind', textContent: p.brand?.name ?? '' }),
+    el('strong', { textContent: p.subject }),
+    el('span', { className: 'meta', textContent: who }),
+    el('span', { className: 'st', textContent: closing
+      ? `Followed up ${shortDay(p.followedUpOn)}, no answer yet`
+      : `Sent ${shortDay(p.sentAt.slice(0, 10))}, follow-up due ${shortDay(p.followUpOn)}` }));
+  const row = el('div', { className: 'actions' });
+  if (closing) {
+    const close = el('button', { type: 'button', className: 'primary', textContent: 'Close as no reply' });
+    close.addEventListener('click', () => move(p.id, 'no-reply'));
+    row.append(close);
+  } else {
+    if (p.contact?.email) {
+      const href = `mailto:${p.contact.email}?subject=${encodeURIComponent(`Re: ${p.subject}`)}`;
+      row.append(el('a', { className: 'button', href, textContent: 'Write follow-up in Mail' }));
+    }
+    const date = el('input', { type: 'date', value: today(), ariaLabel: 'Date you followed up' });
+    const done = el('button', { type: 'button', className: 'primary', textContent: 'I followed up' });
+    done.addEventListener('click', async () => {
+      try { await api('POST', `/api/pitches/${p.id}/followed-up`, { on: date.value }); await load(); } catch (err) { showError(err.message); }
+    });
+    row.append(el('label', { className: 'sent-on' }, 'On ', date), done);
+  }
+  const replied = el('button', { type: 'button', textContent: 'They replied' });
+  replied.addEventListener('click', () => move(p.id, 'replied'));
+  row.append(replied);
+  card.append(row);
+  return card;
+}
+
+function fillList(id, items, empty) {
+  $(id).replaceChildren(...(items.length ? items : [el('li', { className: 'hint', textContent: empty })]));
+}
+
+async function loadToday() {
+  const brandId = $('brand-switch').value;
+  const t = await api('GET', '/api/today' + (brandId ? `?brand=${encodeURIComponent(brandId)}` : ''));
+  $('today-date').textContent = new Date(`${t.today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  fillList('today-follow-ups', t.followUpsDue.map((p) => followUpCard(p, false)), 'No follow-ups due.');
+  fillList('today-ready', t.readyToSend.map(pitchCard), 'Nothing approved and waiting to send.');
+  fillList('today-replies', t.repliesWaiting.map(pitchCard), 'No replies waiting on you.');
+  fillList('today-no-reply', t.noReplyDue.map((p) => followUpCard(p, true)), 'Nothing to close.');
+}
+
 const BRAND_STATUS = { 'in progress': 'In progress', 'launching soon': 'Launching soon', live: 'Live' };
 const options = (list, label, empty) => [
   ...(empty ? [el('option', { value: '', textContent: empty })] : []),
@@ -210,6 +259,7 @@ async function load() {
     renderBrands();
     renderContactPicker();
     await loadBoard();
+    await loadToday();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -237,7 +287,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  loadBoard().catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -297,10 +347,10 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['board', 'contacts', 'angles'];
+const VIEWS = ['today', 'board', 'contacts', 'angles'];
 function showView() {
   const hash = location.hash.slice(1);
-  const view = VIEWS.includes(hash) ? hash : 'board';
+  const view = VIEWS.includes(hash) ? hash : 'today';
   for (const section of document.querySelectorAll('main > section[data-view]')) section.hidden = section.dataset.view !== view;
   for (const a of document.querySelectorAll('#sidebar nav a')) a.classList.toggle('on', a.dataset.view === view);
 }
