@@ -2,20 +2,66 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
+import { addContact, editContact, pitchWarnings } from './contacts.js';
+import { InputError } from './errors.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
 };
 const DEFAULT_DATA = fileURLToPath(new URL('./data/', import.meta.url));
+
+async function readJson(req) {
+  let raw = '';
+  for await (const chunk of req) raw += chunk;
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch { throw new InputError(400, 'Body is not valid JSON'); }
+}
 
 function send(res, status, body) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
 }
 
-export function createServer({ store = createStore({ dir: DEFAULT_DATA }) } = {}) {
+export function createServer({ store = createStore({ dir: DEFAULT_DATA }), now = () => new Date() } = {}) {
+  // One write at a time, so two quick taps can't overwrite each other.
+  let queue = Promise.resolve();
+  const mutate = (fn) => {
+    const run = queue.then(async () => {
+      const data = await store.load();
+      const result = fn(data);
+      await store.save(data);
+      return result;
+    });
+    queue = run.catch(() => {});
+    return run;
+  };
+
+  async function api(req, res, pathname) {
+    if (pathname === '/api/contacts') {
+      if (req.method === 'GET') {
+        const { contacts } = await store.load();
+        return send(res, 200, contacts.toSorted((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })));
+      }
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addContact(data, body, { now })));
+      }
+    }
+    const one = pathname.match(/^\/api\/contacts\/([\w-]+)$/);
+    if (one && req.method === 'PATCH') {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editContact(data, one[1], body, { now })));
+    }
+    const warn = pathname.match(/^\/api\/contacts\/([\w-]+)\/warnings$/);
+    if (warn && req.method === 'GET') {
+      return send(res, 200, pitchWarnings(await store.load(), warn[1], now()));
+    }
+    send(res, 404, { error: 'Not found' });
+  }
+
   async function health(res) {
     const data = await store.load();
     const counts = Object.fromEntries(
@@ -28,7 +74,7 @@ export function createServer({ store = createStore({ dir: DEFAULT_DATA }) } = {}
     const { pathname } = new URL(req.url, 'http://localhost');
     try {
       if (req.method === 'GET' && pathname === '/health') return await health(res);
-      if (pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
+      if (pathname.startsWith('/api/')) return await api(req, res, pathname);
       const file = req.method === 'GET' && STATIC[pathname];
       if (file) {
         res.writeHead(200, { 'content-type': file[1] });
@@ -37,6 +83,7 @@ export function createServer({ store = createStore({ dir: DEFAULT_DATA }) } = {}
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
       res.end('Not found');
     } catch (err) {
+      if (err instanceof InputError) return send(res, err.status, { error: err.message });
       console.error(err);
       send(res, 500, { error: 'Something went wrong on the server' });
     }
