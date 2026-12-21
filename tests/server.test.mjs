@@ -349,3 +349,18 @@ test('GET /api/overview returns the 15 components', async () => {
     assert.equal((await res.json()).length, 15);
   });
 });
+
+test('strategy is read and saved per brand; Margot\'s key cannot save it', async () => {
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-srv-')) });
+  const server = createServer({ store, margotKey: 'mk' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const brand = await (await fetch(`${base}/api/brands`, { method: 'POST', body: JSON.stringify({ name: 'Bianca East', kind: 'personal' }) })).json();
+    assert.equal((await (await fetch(`${base}/api/strategy/${brand.id}`)).json()).positioning, '');
+    const put = (headers) => fetch(`${base}/api/strategy/${brand.id}`, { method: 'PUT', headers, body: JSON.stringify({ positioning: 'P' }) });
+    assert.equal((await put({ authorization: 'Bearer mk' })).status, 403);
+    assert.equal((await put({})).status, 200);
+    assert.equal((await (await fetch(`${base}/api/strategy/${brand.id}`)).json()).positioning, 'P');
+  } finally { await new Promise((r) => server.close(r)); }
+});

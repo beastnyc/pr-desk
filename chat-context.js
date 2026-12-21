@@ -16,6 +16,14 @@ export function chatContext(data, { brandId, today, terms = [] } = {}) {
     lines.push(`Brand: ${b.name} (${b.kind}, ${b.status})${b.url ? ` ${b.url}` : ''}`);
     if (b.oneLine) lines.push(`One line: ${b.oneLine}`);
     if (brand && b.bio) lines.push(`Bio: ${b.bio}`);
+    const st = brand ? data.strategies?.[b.id] : null;
+    if (st) {
+      if (st.positioning) lines.push(`Positioning: ${st.positioning}`);
+      if (st.coreMessage) lines.push(`Core message: ${st.coreMessage}`);
+      if (st.audiences?.length) lines.push(`Audiences: ${st.audiences.map((a) => (a.wants ? `${a.name} (${a.wants})` : a.name)).join('; ')}`);
+      if (st.objectives?.length) lines.push(`Objectives: ${st.objectives.map((o) => (o.by ? `${o.text} (by ${o.by})` : o.text)).join('; ')}`);
+      if (st.say?.length || st.avoid?.length) lines.push(`Words to use: ${(st.say ?? []).join(', ') || 'none'} · Words to avoid: ${(st.avoid ?? []).join(', ') || 'none'}`);
+    }
     const angles = data.angles.filter((a) => a.brandId === b.id);
     if (angles.length) lines.push('Angles:', ...angles.map((a) => `- ${a.title}${a.hook ? `: ${a.hook}` : ''}`));
   }

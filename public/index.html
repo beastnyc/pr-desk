@@ -21,6 +21,7 @@
     </nav>
     <p class="grp">Strategy</p>
     <nav class="views" aria-label="Strategy">
+      <a href="#strategy" data-view="strategy">Strategy and positioning</a>
       <a href="#angles" data-view="angles">Brands and angles</a>
       <a href="#terms" data-view="terms">Your terms</a>
     </nav>
@@ -49,6 +50,36 @@
       <h1>Overview</h1>
       <p class="hint">All 15 parts of your PR. Tap one to open it.</p>
       <ul id="overview-list" class="overview-grid"></ul>
+    </section>
+
+    <section id="view-strategy" data-view="strategy" hidden>
+      <h1>Strategy and positioning</h1>
+      <p class="hint">One page per brand that every pitch, talk and post works from. Margot can suggest wording in chat; only you save it here.</p>
+      <p id="strategy-pick" class="warn" hidden>Pick a brand at the top to see its strategy.</p>
+      <form id="strategy-form" class="strategy-form" hidden>
+        <fieldset>
+          <legend>Positioning</legend>
+          <label>How it should be seen <textarea name="positioning" rows="2" placeholder="Field notes from a lifelong amateur…"></textarea></label>
+          <label>What sets it apart <textarea name="differentiators" rows="3" placeholder="One per line"></textarea></label>
+        </fieldset>
+        <fieldset>
+          <legend>Objectives</legend>
+          <label>Goals, one per line. Add a date with a | if you like <textarea name="objectives" rows="3" placeholder="3 podcast appearances | 2027-06-30"></textarea></label>
+        </fieldset>
+        <fieldset>
+          <legend>Audiences</legend>
+          <label>Who it's for, one per line, with what they want after a | <textarea name="audiences" rows="3" placeholder="Multipotentialites | permission not to niche"></textarea></label>
+        </fieldset>
+        <fieldset>
+          <legend>Messaging framework</legend>
+          <label>Core message <textarea name="coreMessage" rows="2"></textarea></label>
+          <label>Proof points <textarea name="proofPoints" rows="3" placeholder="One per line"></textarea></label>
+          <label>Words to use <input name="say" autocomplete="off" placeholder="Separated by commas"></label>
+          <label>Words to avoid <input name="avoid" autocomplete="off" placeholder="Separated by commas"></label>
+        </fieldset>
+        <p class="meta" id="strategy-saved"></p>
+        <button type="submit" class="primary">Save strategy</button>
+      </form>
     </section>
 
     <section id="view-today" data-view="today">
