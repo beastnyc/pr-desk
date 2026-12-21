@@ -19,7 +19,7 @@ test('each form and control is wired up exactly once, at the top level', () => {
 });
 
 test('functions are declared once and load() runs once at start-up', () => {
-  for (const name of ['showTab', 'load', 'loadBoard']) {
+  for (const name of ['showView', 'load', 'loadBoard']) {
     assert.equal(count(new RegExp(`^(?:async )?function ${name}\\(`, 'gm')), 1, name);
   }
   assert.equal(count(/^load\(\);$/gm), 1);

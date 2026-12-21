@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = (f) => readFile(new URL(`../public/${f}`, import.meta.url), 'utf8');
+const html = await read('index.html');
+const css = await read('style.css');
+const js = await read('app.js');
+
+test('the page is a sidebar shell like Publishing Desk', () => {
+  assert.match(html, /<div class="shell">/);
+  assert.match(html, /<aside id="sidebar">[\s\S]*<p class="brand">PR Desk<\/p>/);
+  assert.match(html, /class="new-post"[^>]*>\+ New pitch</);
+  assert.doesNotMatch(html, /class="tabs"/);
+});
+
+test('every sidebar link opens a screen that exists, and every screen has a link', () => {
+  const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
+  const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
+  assert.deepEqual(links, ['board', 'contacts', 'angles']);
+  assert.deepEqual(views.sort(), [...links].sort());
+});
+
+test('light mode is white; dark mode keeps its dark background', () => {
+  const light = css.match(/:root \{[^}]*\}/)[0];
+  assert.match(light, /--bg: #ffffff;/);
+  assert.match(light, /--surface: #ffffff;/);
+  const dark = css.match(/@media \(prefers-color-scheme: dark\) \{\s*:root \{[^}]*\}/)[0];
+  assert.match(dark, /--bg: #1c1a22;/);
+});
+
+test('the sidebar collapses to pills on a phone', () => {
+  assert.match(css, /@media \(max-width: 760px\)[\s\S]*#sidebar nav a \{[^}]*border-radius: 999px/);
+});
+
+test('one function switches screens', () => {
+  assert.equal((js.match(/^function showView\(/gm) ?? []).length, 1);
+  assert.doesNotMatch(js, /function showTab\(/);
+});

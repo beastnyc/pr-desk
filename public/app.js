@@ -203,12 +203,14 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-function showTab() {
-  const tab = location.hash === '#contacts' ? 'contacts' : 'pitches';
-  $('pitches').hidden = tab !== 'pitches';
-  $('contacts').hidden = tab !== 'contacts';
-  for (const a of document.querySelectorAll('.tabs a')) a.classList.toggle('active', a.hash === `#${tab}`);
+const VIEWS = ['board', 'contacts', 'angles'];
+function showView() {
+  const hash = location.hash.slice(1);
+  const view = VIEWS.includes(hash) ? hash : 'board';
+  for (const section of document.querySelectorAll('main > section[data-view]')) section.hidden = section.dataset.view !== view;
+  for (const a of document.querySelectorAll('#sidebar nav a')) a.classList.toggle('on', a.dataset.view === view);
 }
-window.addEventListener('hashchange', showTab);
-showTab();
+window.addEventListener('hashchange', showView);
+$('new-pitch-link').addEventListener('click', () => { $('new-pitch').open = true; });
+showView();
 load();

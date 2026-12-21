@@ -10,15 +10,20 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header>
-    <h1>PR Desk</h1>
-    <nav class="tabs">
-      <a href="#pitches">Pitches</a>
-      <a href="#contacts">Contacts</a>
+  <div class="shell">
+  <aside id="sidebar">
+    <p class="brand">PR Desk</p>
+    <a class="new-post" href="#board" id="new-pitch-link">+ New pitch</a>
+    <p class="grp">Pitching</p>
+    <nav class="views" aria-label="Screens">
+      <a href="#board" data-view="board">Pitch board</a>
+      <a href="#contacts" data-view="contacts">Contacts</a>
+      <a href="#angles" data-view="angles">Story angles</a>
     </nav>
-  </header>
+  </aside>
   <main>
-    <section id="pitches">
+    <p id="error" role="alert" hidden></p>
+    <section id="view-board" data-view="board">
       <div class="toolbar">
         <h2>Pitches</h2>
         <label>Project <select id="project-filter"><option value="">All projects</option></select></label>
@@ -36,24 +41,9 @@
           <button type="submit" class="primary">Save pitch</button>
         </form>
       </details>
-      <details id="angles">
-        <summary><h2>Story angles</h2></summary>
-        <ul id="angle-list"></ul>
-        <form id="angle-form">
-          <label>Project <input name="project" list="project-names" autocomplete="off" required></label>
-          <label>Title <input name="title" autocomplete="off" required></label>
-          <label>One-line hook <input name="hook" autocomplete="off"></label>
-          <label>The longer story <textarea name="story" rows="4"></textarea></label>
-          <label>Proof points <input name="proofPoints" autocomplete="off" placeholder="Separated by commas"></label>
-          <button type="submit">Add angle</button>
-        </form>
-      </details>
-      <datalist id="project-names">
-        <option value="Bianca East"><option value="My Hyperfix"><option value="East Autism Foundation">
-        <option value="Polyversatility Studies"><option value="Manyfold"><option value="Matcha Goblin"><option value="Cherry Sauce">
-      </datalist>
     </section>
-    <section id="contacts" hidden>
+    <section id="view-contacts" data-view="contacts" hidden>
+
       <h2>Contacts</h2>
       <p class="hint">Journalists, hosts and editors you might pitch. Kept only on the Mini.</p>
       <ul id="contact-list"></ul>
@@ -79,9 +69,26 @@
           <button type="submit" class="primary">Save contact</button>
         </form>
       </details>
+    
     </section>
-    <p id="error" role="alert" hidden></p>
+    <section id="view-angles" data-view="angles" hidden>
+      <h2>Story angles</h2>
+        <ul id="angle-list"></ul>
+        <form id="angle-form">
+          <label>Project <input name="project" list="project-names" autocomplete="off" required></label>
+          <label>Title <input name="title" autocomplete="off" required></label>
+          <label>One-line hook <input name="hook" autocomplete="off"></label>
+          <label>The longer story <textarea name="story" rows="4"></textarea></label>
+          <label>Proof points <input name="proofPoints" autocomplete="off" placeholder="Separated by commas"></label>
+          <button type="submit">Add angle</button>
+        </form>
+    </section>
+      <datalist id="project-names">
+        <option value="Bianca East"><option value="My Hyperfix"><option value="East Autism Foundation">
+        <option value="Polyversatility Studies"><option value="Manyfold"><option value="Matcha Goblin"><option value="Cherry Sauce">
+      </datalist>
   </main>
+  </div>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

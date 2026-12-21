@@ -84,7 +84,7 @@ test('contacts are listed by name', async () => {
 test('home page has a Contacts screen', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(`${base}/`)).text();
-    assert.match(html, /id="contacts"/);
+    assert.match(html, /id="view-contacts"/);
     assert.match(html, /id="contact-form"/);
     const js = await fetch(`${base}/app.js`);
     assert.equal(js.status, 200);
@@ -122,7 +122,7 @@ test('pitches API: create with warnings, edit, move, undo, board', async () => {
 test('home page has a Pitches screen', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(`${base}/`)).text();
-    for (const id of ['pitches', 'board', 'pitch-form', 'angles', 'angle-form', 'project-filter']) {
+    for (const id of ['view-board', 'board', 'pitch-form', 'view-angles', 'angle-form', 'project-filter']) {
       assert.match(html, new RegExp(`id="${id}"`), id);
     }
   });
