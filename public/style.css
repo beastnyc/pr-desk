@@ -333,3 +333,15 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .slide p, .slide li { font-size: clamp(14px, 1.7vw, 19px); }
 .seen-list { padding-left: 0; list-style: none; display: grid; gap: 8px; }
 .slide ul { margin: 0; flex: 0 0 auto; align-content: start; max-width: none; }
+
+/* Chat with Margot */
+.chat-log { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6rem; max-height: 60vh; overflow-y: auto; }
+.chat-msg { max-width: 42rem; padding: 10px 14px; border-radius: 18px; }
+.chat-msg p { margin: .2rem 0 0; white-space: pre-wrap; }
+.chat-msg.from-you { justify-self: end; background: var(--me); color: var(--me-ink); }
+.chat-msg.from-you .meta { color: inherit; opacity: .7; }
+.chat-msg.from-margot { justify-self: start; background: var(--margot); }
+.chat-form { display: grid; gap: .5rem; }
+.chat-form textarea { width: 100%; }
+.chat-form button { justify-self: end; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

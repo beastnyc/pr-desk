@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis']);
+  assert.deepEqual(links, ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'margot']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -71,4 +71,12 @@ test('Pitch deck sits under Press and prints one slide per landscape page with n
   assert.match(print, /#sidebar[^{]*\{[^}]*display: none/);
   assert.match(print, /\.slide \{[^}]*break-after: page/);
   assert.match(css, /@page \{[^}]*size: landscape/);
+});
+
+test('Margot has her own chat screen at the bottom of the sidebar', () => {
+  assert.match(html, /<nav class="views" aria-label="Margot">\s*<a href="#margot" data-view="margot">Chat with Margot<\/a>/);
+  const view = html.slice(html.indexOf('<section id="view-margot"'));
+  assert.match(view, /<ol id="chat-log"[^>]*aria-live="polite"/);
+  assert.match(view, /<form id="chat-form"[\s\S]*<textarea[^>]*name="text"[\s\S]*<button[^>]*>Send to Margot<\/button>/);
+  assert.match(view, /never approves or sends/i);
 });

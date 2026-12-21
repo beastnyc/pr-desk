@@ -469,6 +469,7 @@ async function load() {
     await loadCoverage();
     await loadCrisis();
     await loadDeck();
+    await loadChat();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -614,7 +615,53 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis'];
+function chatBubble(m) {
+  const li = el('li', { className: `chat-msg from-${m.from === 'margot' ? 'margot' : 'you'}` });
+  li.append(el('span', { className: 'meta', textContent: m.from === 'margot' ? 'Margot' : 'You' }), el('p', { textContent: m.text }));
+  return li;
+}
+
+function scrollChat() { const log = $('chat-log'); log.lastElementChild?.scrollIntoView({ block: 'end' }); }
+
+async function loadChat() {
+  const { ready, messages } = await api('GET', '/api/chat');
+  $('chat-off').hidden = ready;
+  $('chat-log').replaceChildren(...(messages.length
+    ? messages.map(chatBubble)
+    : [el('li', { className: 'hint', textContent: 'No messages yet. Say hi.' })]));
+  scrollChat();
+}
+
+$('chat-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const text = form.elements.text.value.trim();
+  if (!text) return;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  button.textContent = 'Margot is thinking…';
+  $('chat-error').hidden = true;
+  try {
+    const { messages } = await api('POST', '/api/chat', { text });
+    if ($('chat-log').querySelector('.hint')) $('chat-log').replaceChildren();
+    $('chat-log').append(...messages.map(chatBubble));
+    form.reset();
+    scrollChat();
+  } catch (err) {
+    // Keep the words in the box so nothing is lost.
+    $('chat-error').textContent = err.message;
+    $('chat-error').hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Send to Margot';
+  }
+});
+
+$('chat-text').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
+});
+
+const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

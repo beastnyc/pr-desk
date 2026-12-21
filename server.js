@@ -16,6 +16,7 @@ import {
 import { addOpportunity, dismissOpportunity, openOpportunities, useOpportunity } from './opportunities.js';
 import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { createChat } from './chat.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
@@ -48,6 +49,12 @@ export function createServer({
   store = createStore({ dir: DEFAULT_DATA }),
   now = () => new Date(),
   margotKey = process.env.PR_DESK_MARGOT_KEY ?? '',
+  chat = createChat({
+    dir: DEFAULT_DATA,
+    url: process.env.MARGOT_CHAT_URL || undefined,
+    token: process.env.MARGOT_GATEWAY_TOKEN ?? '',
+    agent: process.env.MARGOT_AGENT || undefined,
+  }),
 } = {}) {
   // One write at a time, so two quick taps can't overwrite each other.
   let queue = Promise.resolve();
@@ -208,6 +215,13 @@ export function createServer({
     }
     if (pitch && req.method === 'POST' && pitch[2] === 'undo') {
       return send(res, 200, await mutate((data) => undoStatus(data, pitch[1], { now })));
+    }
+    if (pathname === '/api/chat') {
+      if (req.method === 'GET') return send(res, 200, await chat.history());
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 200, await chat.send(body.text));
+      }
     }
     if (pathname === '/api/contacts') {
       if (req.method === 'GET') {

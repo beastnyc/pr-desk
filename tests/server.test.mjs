@@ -277,3 +277,22 @@ test('GET /api/deck builds a deck for a live brand and refuses others', async ()
     assert.equal((await call(base, 'GET', `/api/deck?brand=${soon.id}`)).status, 409);
   });
 });
+
+test('GET and POST /api/chat talk to Margot through the server', async () => {
+  const sent = [];
+  const chat = {
+    history: async () => ({ ready: true, messages: [] }),
+    send: async (text) => { sent.push(text); return { messages: [{ from: 'you', text }, { from: 'margot', text: 'ok' }] }; },
+  };
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-srv-')) });
+  const server = createServer({ store, chat });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.deepEqual(await (await fetch(`${base}/api/chat`)).json(), { ready: true, messages: [] });
+    const res = await fetch(`${base}/api/chat`, { method: 'POST', body: JSON.stringify({ text: 'hi' }) });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).messages[1].text, 'ok');
+    assert.deepEqual(sent, ['hi']);
+  } finally { await new Promise((r) => server.close(r)); }
+});
