@@ -1,3 +1,5 @@
+import { contactGroup } from './contacts.js';
+
 // The 15 parts of PR, each with a one-line status from what PR Desk holds.
 // Parts not built yet say what's coming, so the Overview is honest about gaps.
 export const COMPONENTS = [
@@ -48,15 +50,16 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
     const items = work.filter((w) => w.part === part);
     return items.length ? `${count(items.length, 'piece of work', 'pieces of work')}, ${items.filter((w) => w.status === 'in progress').length} in progress` : 'Nothing yet';
   };
+  const people = (group, one, many) => count((data.contacts ?? []).filter((c) => contactGroup(c.role) === group).length, one, many);
   const live = {
     strategy,
     digital: `${workOf('digital')} · posts live in Publishing Desk`,
-    creators: workOf('creators'),
-    community: workOf('community'),
-    public: workOf('public'),
-    internal: workOf('internal'),
+    creators: `${people('creators', 'creator')} · ${workOf('creators')}`,
+    community: `${people('community', 'community partner')} · ${workOf('community')}`,
+    public: `${people('public', 'policymaker or institution', 'policymakers or institutions')} · ${workOf('public')}`,
+    internal: `${people('internal', 'team member')} · ${workOf('internal')}`,
     positioning: `${count(brands.length, 'brand')} · ${count(mine(data.angles).length, 'angle')} · ${brandId ? (positioned ? 'positioning set' : 'positioning not set') : `positioning ${positioned} of ${brands.length}`}`,
-    media: `${count((data.contacts ?? []).length, 'contact')} · ${count(out.length, 'pitch out', 'pitches out')} · ${count(due.length, 'follow-up due', 'follow-ups due')}`,
+    media: `${people('press', 'contact')} · ${count(out.length, 'pitch out', 'pitches out')} · ${count(due.length, 'follow-up due', 'follow-ups due')}`,
     publicity: `${count(finds.length, 'open find from Margot', 'open finds from Margot')} · ${booked.length} booked`,
     thought: `${count(termsCount, 'research term')} · ${workOf('thought')}`,
     crisis: crisis ? `Open now: ${crisis.title}` : `No crisis open · ${count(ready, 'approved statement')} ready`,

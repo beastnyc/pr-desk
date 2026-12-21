@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
-import { addContact, editContact, pitchWarnings } from './contacts.js';
+import { addContact, editContact, pitchWarnings, contactGroup } from './contacts.js';
 import { InputError } from './errors.js';
 import { addAngle, editAngle } from './angles.js';
 import { addBrand, editBrand } from './brands.js';
@@ -283,7 +283,7 @@ export function createServer({
     if (pathname === '/api/contacts') {
       if (req.method === 'GET') {
         const { contacts } = await store.load();
-        return send(res, 200, contacts.toSorted((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })));
+        return send(res, 200, contacts.toSorted((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })).map((c) => ({ ...c, group: contactGroup(c.role) })));
       }
       if (req.method === 'POST') {
         const body = await readJson(req);

@@ -108,3 +108,13 @@ test('Work has filters, a list and an add form', () => {
   assert.match(view, /<ul id="work-list"/);
   assert.match(view, /<form id="work-form"[\s\S]*name="type"[\s\S]*name="title"[\s\S]*name="brandId"[\s\S]*name="due" type="date"/);
 });
+
+test('People and partners has a filter per type and a role picker that matches the server', async () => {
+  const { ROLES } = await import('../contacts.js');
+  assert.match(html, /<nav class="views" aria-label="Relationships">\s*<a href="#contacts" data-view="contacts">People and partners<\/a>/);
+  const view = html.slice(html.indexOf('<section id="view-contacts"'), html.indexOf('</section>', html.indexOf('<section id="view-contacts"')));
+  assert.match(view, /<h2>People and partners<\/h2>/);
+  assert.match(view, /<div id="contact-filters"[^>]*><\/div>\s*<ul id="contact-list">/);
+  const roles = [...view.matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(roles, ROLES);
+});

@@ -81,6 +81,15 @@ test('contacts are listed by name', async () => {
   });
 });
 
+test('contacts come back with their group, so the screen can filter by type', async () => {
+  await withServer(async (base) => {
+    await call(base, 'POST', '/api/contacts', { name: 'Ana', role: 'journalist' });
+    await call(base, 'POST', '/api/contacts', { name: 'Kai', role: 'creator' });
+    const list = await call(base, 'GET', '/api/contacts');
+    assert.deepEqual(list.body.map((c) => [c.name, c.group]), [['Ana', 'press'], ['Kai', 'creators']]);
+  });
+});
+
 test('home page has a Contacts screen', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(`${base}/`)).text();

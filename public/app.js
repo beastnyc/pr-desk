@@ -1,5 +1,10 @@
 const $ = (id) => document.getElementById(id);
-const ROLE = { journalist: 'Journalist', 'podcast host': 'Podcast host', editor: 'Editor', newsletter: 'Newsletter', event: 'Event' };
+const ROLE = {
+  journalist: 'Journalist', 'podcast host': 'Podcast host', editor: 'Editor', newsletter: 'Newsletter', event: 'Event',
+  'creator': 'Creator', 'community partner': 'Community partner', 'policymaker or institution': 'Policymaker or institution', 'team': 'Team',
+};
+const CONTACT_GROUP_LABEL = { press: 'Press', creators: 'Creators', community: 'Community', public: 'Public affairs', internal: 'Team' };
+let contactType = '';
 const split = (v) => v.split(',').map((s) => s.trim()).filter(Boolean);
 
 function el(tag, props = {}, ...children) {
@@ -43,6 +48,19 @@ function contactCard(c) {
   });
   card.append(el('div', { className: 'actions' }, toggle));
   return card;
+}
+
+// One chip per group; the list shows the picked group, or everyone.
+function contactFilters() {
+  $('contact-filters').replaceChildren(...[['', 'Everyone'], ...Object.entries(CONTACT_GROUP_LABEL)].map(([key, label]) => {
+    const chip = el('button', { type: 'button', className: key === contactType ? 'on' : '', textContent: label });
+    chip.addEventListener('click', () => { contactType = key; contactFilters(); });
+    return chip;
+  }));
+  const shown = contacts.filter((c) => !contactType || c.group === contactType);
+  $('contact-list').replaceChildren(...(shown.length
+    ? shown.map(contactCard)
+    : [el('li', { className: 'hint', textContent: contactType ? `No ${CONTACT_GROUP_LABEL[contactType].toLowerCase()} yet.` : 'No one yet.' })]));
 }
 
 const STATUS = { idea: 'Ideas', draft: 'Drafts', ready: 'Ready to send', sent: 'Sent', replied: 'Replied', booked: 'Booked', declined: 'Declined', 'no-reply': 'No reply' };
@@ -489,9 +507,7 @@ async function load() {
     await loadStrategy();
     await loadWork();
     renderAngles();
-    $('contact-list').replaceChildren(...(contacts.length
-      ? contacts.map(contactCard)
-      : [el('li', { className: 'hint', textContent: 'No contacts yet.' })]));
+    contactFilters();
   } catch (err) { showError(err.message); }
 }
 

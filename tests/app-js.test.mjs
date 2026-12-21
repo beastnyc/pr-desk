@@ -156,3 +156,14 @@ test("work cards show Margot's label and change status by hand", () => {
   assert.doesNotMatch(card, /innerHTML/);
   assert.equal((src.match(/^\$\('work-form'\)\.addEventListener\('submit'/gm) ?? []).length, 1);
 });
+
+test('people filters are chips by group, and every role has a label', async () => {
+  const { ROLES } = await import('../contacts.js');
+  for (const role of ROLES) assert.match(src, new RegExp(`'${role}': '|${role}: '`), role);
+  const filters = src.slice(src.indexOf('function contactFilters('), src.indexOf('function contactFilters(') + 900);
+  assert.match(filters, /c\.group === contactType/);
+  const labels = src.match(/const CONTACT_GROUP_LABEL = \{[^}]*\}/)[0];
+  for (const label of ['Press', 'Creators', 'Community', 'Public affairs', 'Team']) assert.match(labels, new RegExp(`'${label}'`), label);
+  assert.match(filters, /CONTACT_GROUP_LABEL/);
+  assert.doesNotMatch(filters, /innerHTML/);
+});
