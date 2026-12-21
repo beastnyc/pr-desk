@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addContact } from '../contacts.js';
 import { addBrand } from '../brands.js';
 import { addAngle, editAngle } from '../angles.js';
-import { addPitch, editPitch, setStatus, undoStatus, mailtoFor, boardOf, STATUSES } from '../pitches.js';
+import { addPitch, editPitch, setStatus, undoStatus, mailtoFor, boardOf, approvePitch, STATUSES } from '../pitches.js';
 
 const NOW = new Date('2026-12-21T15:00:00Z');
 let n = 0;
@@ -87,7 +87,7 @@ test('status moves only along allowed steps', () => {
   assert.throws(() => setStatus(data, pitch.id, { status: 'sent' }, opts), (e) => e.status === 409);
   assert.throws(() => setStatus(data, pitch.id, { status: 'ready' }, opts), /approv/i); // only the approval gate (slice 4) sets ready
   assert.throws(() => setStatus(data, pitch.id, { status: 'banana' }, opts), (e) => e.status === 400);
-  pitch.status = 'ready';
+  approvePitch(data, pitch.id, opts);
   assert.throws(() => setStatus(data, pitch.id, { status: 'sent' }, opts), /date/i);
   setStatus(data, pitch.id, { status: 'sent', sentOn: '2026-12-21' }, opts);
   assert.equal(pitch.status, 'sent');
@@ -95,14 +95,13 @@ test('status moves only along allowed steps', () => {
   setStatus(data, pitch.id, { status: 'replied' }, opts);
   setStatus(data, pitch.id, { status: 'booked' }, opts);
   assert.equal(pitch.status, 'booked');
-  assert.deepEqual(pitch.history.map((h) => h.status), ['draft', 'sent', 'replied', 'booked']);
+  assert.deepEqual(pitch.history.map((h) => h.status), ['draft', 'ready', 'sent', 'replied', 'booked']);
 });
 
 test('undo puts back the status before the last change', () => {
   const { data, ana, me } = fresh();
   const { pitch } = addPitch(data, { contactId: ana.id, brandId: me.id, subject: 'S', body: 'B' }, opts);
-  pitch.status = 'ready';
-  pitch.history.push({ status: 'ready', at: NOW.toISOString() });
+  approvePitch(data, pitch.id, opts);
   setStatus(data, pitch.id, { status: 'sent', sentOn: '2026-12-21' }, opts);
   undoStatus(data, pitch.id, opts);
   assert.equal(pitch.status, 'ready');

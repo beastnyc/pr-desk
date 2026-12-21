@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 import { pitchWarnings } from './contacts.js';
 import { requireBrand } from './brands.js';
@@ -16,6 +16,10 @@ const MOVES = {
   declined: [],
   'no-reply': ['replied'],
 };
+// The exact words you approved. Any change to subject or body no longer matches.
+export const fingerprint = (subject, body) => createHash('sha256').update(`${subject}\n\n${body}`, 'utf8').digest('hex');
+const matchesApproval = (p) => Boolean(p.approvedFingerprint) && p.approvedFingerprint === fingerprint(p.subject, p.body);
+
 const EDITABLE = new Set(['idea', 'draft', 'ready']);
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -82,6 +86,7 @@ export function setStatus(data, id, body = {}, { now = () => new Date() } = {}) 
   if (!MOVES[pitch.status].includes(to)) throw new InputError(409, `A ${pitch.status} pitch can't move to ${to}`);
   if (to === 'draft' && !(pitch.subject && pitch.body)) throw new InputError(409, 'Write a subject and body first');
   if (to === 'sent' && pitch.status === 'ready') {
+    if (!matchesApproval(pitch)) throw new InputError(409, 'The text changed since you approved it; approve it again first');
     if (!isDay(body.sentOn)) throw new InputError(400, 'Give the date you sent it (YYYY-MM-DD)');
     pitch.sentAt = new Date(`${body.sentOn}T12:00:00Z`).toISOString();
   }
@@ -125,4 +130,28 @@ export function boardOf(data, { brandId } = {}) {
   }
   for (const list of Object.values(columns)) list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return { columns };
+}
+
+export function approvePitch(data, id, { now = () => new Date() } = {}) {
+  const pitch = find(data, id);
+  if (pitch.status !== 'draft') throw new InputError(409, `Only a draft can be approved (this one is ${pitch.status})`);
+  if (!(pitch.subject && pitch.body)) throw new InputError(409, 'Write a subject and body first');
+  const at = now().toISOString();
+  pitch.approvedFingerprint = fingerprint(pitch.subject, pitch.body);
+  pitch.approvedAt = at;
+  move(pitch, 'ready', at);
+  return pitch;
+}
+
+// Margot files drafts for you to read. She can't set a status, an approval or a
+// sent date, and never writes to someone marked do not contact.
+export function addMargotDraft(data, body = {}, opts = {}) {
+  const contact = data.contacts.find((c) => c.id === body.contactId);
+  if (contact?.doNotContact) throw new InputError(409, `${contact.name} is marked do not contact`);
+  if (!(text(body.subject) && text(body.body))) throw new InputError(400, 'A Margot draft needs a subject and body');
+  const { contactId, brandId, angleId, subject } = body;
+  const result = addPitch(data, { contactId, brandId, angleId, subject, body: body.body }, opts);
+  result.pitch.draftedBy = 'margot';
+  result.pitch.margotNote = text(body.note);
+  return result;
 }

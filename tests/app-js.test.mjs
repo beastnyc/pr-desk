@@ -32,3 +32,8 @@ test('saving a contact reloads the lists', () => {
   assert.match(body, /await load\(\);/);
   assert.doesNotMatch(body, /addEventListener\(.*\n[\s\S]*addEventListener\(/);
 });
+
+test('draft cards offer Approve, and Margot drafts are labelled', () => {
+  assert.match(src, /\/approve`/);
+  assert.match(src, /Drafted by Margot/);
+});

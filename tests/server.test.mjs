@@ -131,3 +131,45 @@ test('home page has a Pitches screen', async () => {
     }
   });
 });
+
+async function withKeyServer(key, fn) {
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-srv-')) });
+  const server = createServer({ store, margotKey: key });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try { await fn(base); } finally { await new Promise((r) => server.close(r)); }
+}
+const bearer = (base, url, key, body, method = 'POST') => fetch(`${base}${url}`, {
+  method, headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body ?? {}),
+}).then(async (r) => ({ status: r.status, body: await r.json() }));
+
+test('approval API: approve makes it ready; Margot endpoint needs the key and files drafts only', async () => {
+  await withKeyServer('margot-secret', async (base) => {
+    const brand = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal' })).body;
+    const c = (await call(base, 'POST', '/api/contacts', { name: 'Ana', role: 'editor', email: 'ana@example.com' })).body;
+    const mine = (await call(base, 'POST', '/api/pitches', { contactId: c.id, brandId: brand.id, subject: 'S', body: 'B' })).body.pitch;
+    const ok = await call(base, 'POST', `/api/pitches/${mine.id}/approve`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.status, 'ready');
+
+    const draft = { contactId: c.id, brandId: brand.id, subject: 'M', body: 'Margot text' };
+    assert.equal((await bearer(base, '/api/margot/pitches', null, draft)).status, 401);
+    assert.equal((await bearer(base, '/api/margot/pitches', 'wrong', draft)).status, 401);
+    const filed = await bearer(base, '/api/margot/pitches', 'margot-secret', draft);
+    assert.equal(filed.status, 201);
+    assert.equal(filed.body.pitch.draftedBy, 'margot');
+
+    // Margot's key can't be used to approve
+    const tried = await bearer(base, `/api/pitches/${filed.body.pitch.id}/approve`, 'margot-secret');
+    assert.equal(tried.status, 403);
+    const board = await call(base, 'GET', '/api/board');
+    assert.equal(board.body.columns.draft[0].draftedBy, 'margot');
+  });
+});
+
+test('with no Margot key set, her endpoint is switched off', async () => {
+  await withKeyServer('', async (base) => {
+    const r = await bearer(base, '/api/margot/pitches', 'anything', {});
+    assert.equal(r.status, 503);
+  });
+});
