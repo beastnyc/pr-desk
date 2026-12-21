@@ -28,6 +28,7 @@
     <p class="grp">Media and visibility</p>
     <nav class="views" aria-label="Media and visibility">
       <a href="#board" data-view="board">Pitch board</a>
+      <a href="#work" data-view="work">Work</a>
       <a href="#coverage" data-view="coverage">Coverage</a>
       <a href="#deck" data-view="deck">Pitch deck</a>
     </nav>
@@ -80,6 +81,25 @@
         <p class="meta" id="strategy-saved"></p>
         <button type="submit" class="primary">Save strategy</button>
       </form>
+    </section>
+
+    <section id="view-work" data-view="work" hidden>
+      <h1>Work</h1>
+      <p class="hint">Everything you make or do for PR besides pitches: press releases, op-eds, talks, collaborations, community and advocacy work, team updates. Margot can add ideas here; you decide what happens to them.</p>
+      <div id="work-filters" class="chips" role="group" aria-label="Filter by part"></div>
+      <ul id="work-list" class="work-list"></ul>
+      <details id="add-work">
+        <summary><h2>Add work</h2></summary>
+        <form id="work-form">
+          <label>Type <select name="type" required></select></label>
+          <label>Title <input name="title" autocomplete="off" required></label>
+          <label>Brand <select name="brandId"><option value="">No brand</option></select></label>
+          <label>Status <select name="status"></select></label>
+          <label>Due <input name="due" type="date"></label>
+          <label>Notes <textarea name="notes" rows="3"></textarea></label>
+          <button type="submit" class="primary">Add work</button>
+        </form>
+      </details>
     </section>
 
     <section id="view-today" data-view="today">

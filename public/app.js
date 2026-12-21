@@ -487,6 +487,7 @@ async function load() {
     await loadTerms();
     await loadOverview();
     await loadStrategy();
+    await loadWork();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -514,7 +515,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -679,6 +680,64 @@ $('strategy-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
+const WORK_TYPES = ['press release', 'interview prep', 'op-ed', 'keynote', 'expert comment', 'campaign', 'collaboration', 'community initiative', 'advocacy', 'team update'];
+const WORK_STATUSES = ['idea', 'planning', 'in progress', 'pitched', 'done', 'dropped'];
+const PART_LABEL = { media: 'Media relations', thought: 'Thought leadership', digital: 'Digital and social', creators: 'Creators', community: 'Community', public: 'Public affairs', internal: 'Internal' };
+let workPart = '';
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+function workCard(w) {
+  const brand = brands.find((b) => b.id === w.brandId);
+  const card = el('li', { className: `pitch work${['done', 'dropped'].includes(w.status) ? ' closed' : ''}` },
+    el('span', { className: 'kind', textContent: [cap(w.type), PART_LABEL[w.part], brand?.name].filter(Boolean).join(' · ') }),
+    el('strong', { textContent: w.title }));
+  if (w.draftedBy === 'margot') card.append(el('span', { className: 'by-margot', textContent: "Margot's idea" }));
+  if (w.due) card.append(el('span', { className: 'st', textContent: `Due ${shortDay(w.due)}` }));
+  if (w.terms?.length) card.append(el('span', { className: 'meta', textContent: `Built on your term: ${w.terms.join(', ')}` }));
+  if (w.notes) card.append(el('details', {}, el('summary', { textContent: 'Notes' }), el('p', { className: 'pitch-body', textContent: w.notes })));
+  const status = el('select', { ariaLabel: 'Status' }, ...WORK_STATUSES.map((st) => el('option', { value: st, textContent: cap(st), selected: st === w.status })));
+  status.addEventListener('change', async () => {
+    try { await api('PATCH', `/api/work/${w.id}`, { status: status.value }); await loadWork(); await loadOverview(); } catch (err) { showError(err.message); }
+  });
+  card.append(el('label', { className: 'meta' }, 'Status ', status));
+  return card;
+}
+
+async function loadWork() {
+  const brandId = $('brand-switch').value;
+  const q = new URLSearchParams();
+  if (workPart) q.set('part', workPart);
+  if (brandId) q.set('brand', brandId);
+  const items = await api('GET', `/api/work${q.size ? `?${q}` : ''}`);
+  $('work-filters').replaceChildren(...[['', 'All'], ...Object.entries(PART_LABEL)].map(([key, label]) => {
+    const chip = el('button', { type: 'button', className: key === workPart ? 'on' : '', textContent: label });
+    chip.addEventListener('click', () => { workPart = key; loadWork().catch((err) => showError(err.message)); });
+    return chip;
+  }));
+  $('work-list').replaceChildren(...(items.length ? items.map(workCard) : [el('li', { className: 'hint', textContent: 'No work here yet.' })]));
+  const f = $('work-form').elements;
+  if (!f.type.options.length) {
+    f.type.replaceChildren(...WORK_TYPES.map((t) => el('option', { value: t, textContent: cap(t) })));
+    f.status.replaceChildren(...WORK_STATUSES.map((t) => el('option', { value: t, textContent: cap(t) })));
+  }
+  const keep = f.brandId.value || brandId;
+  f.brandId.replaceChildren(el('option', { value: '', textContent: 'No brand' }), ...brands.map((b) => el('option', { value: b.id, textContent: b.name })));
+  f.brandId.value = keep;
+}
+
+$('work-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const f = new FormData(form);
+  try {
+    await api('POST', '/api/work', { type: f.get('type'), title: f.get('title'), brandId: f.get('brandId'), status: f.get('status'), due: f.get('due'), notes: f.get('notes') });
+    form.reset();
+    $('add-work').open = false;
+    await loadWork();
+    await loadOverview();
+  } catch (err) { showError(err.message); }
+});
+
 function overviewCard(c) {
   const card = el('li', { className: `comp${c.state === 'coming' ? ' coming' : ''}${c.alert ? ' alert' : ''}` },
     el('span', { className: 'n', textContent: String(c.n) }),
@@ -805,7 +864,7 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
-const VIEWS = ['overview', 'today', 'strategy', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
+const VIEWS = ['overview', 'today', 'strategy', 'work', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

@@ -364,3 +364,22 @@ test('strategy is read and saved per brand; Margot\'s key cannot save it', async
     assert.equal((await (await fetch(`${base}/api/strategy/${brand.id}`)).json()).positioning, 'P');
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('work: you add and edit; Margot can only add ideas', async () => {
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-srv-')) });
+  const server = createServer({ store, margotKey: 'mk' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const go = (method, url, body, headers = {}) => fetch(base + url, { method, headers, body: body && JSON.stringify(body) });
+  try {
+    const mine = await (await go('POST', '/api/work', { type: 'op-ed', title: 'Mine' })).json();
+    assert.equal(mine.draftedBy, 'bianca');
+    assert.equal((await go('POST', '/api/margot/work', { type: 'keynote', title: 'Hers' })).status, 401);
+    const hers = await (await go('POST', '/api/margot/work', { type: 'keynote', title: 'Hers', status: 'done' }, { authorization: 'Bearer mk' })).json();
+    assert.equal(hers.draftedBy, 'margot');
+    assert.equal(hers.status, 'idea');
+    assert.equal((await go('PATCH', `/api/work/${hers.id}`, { status: 'done' }, { authorization: 'Bearer mk' })).status, 403);
+    assert.equal((await (await go('PATCH', `/api/work/${hers.id}`, { status: 'planning' })).json()).status, 'planning');
+    assert.equal((await (await go('GET', '/api/work?part=thought')).json()).length, 2);
+  } finally { await new Promise((r) => server.close(r)); }
+});

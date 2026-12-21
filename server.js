@@ -21,6 +21,7 @@ import { chatContext, pitchFromChat } from './chat-context.js';
 import { createTerms } from './terms.js';
 import { overviewOf } from './overview.js';
 import { saveStrategy, strategyOf } from './strategy.js';
+import { addWork, editWork, listWork } from './work.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
@@ -235,6 +236,26 @@ export function createServer({
       const today = now().toLocaleDateString('en-CA');
       const termsCount = (await terms.list()).terms.length;
       return send(res, 200, overviewOf(await store.load(), { today, brandId: searchParams.get('brand') || undefined, termsCount }));
+    }
+    if (pathname === '/api/work') {
+      if (req.method === 'GET') return send(res, 200, listWork(await store.load(), { part: searchParams.get('part') || undefined, brandId: searchParams.get('brand') || undefined }));
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addWork(data, body, { now })));
+      }
+    }
+    if (pathname === '/api/margot/work' && req.method === 'POST') {
+      if (!margotKey) throw new InputError(503, 'Margot key is not set on this server');
+      if (!keyMatches(bearerOf(req), margotKey)) throw new InputError(401, 'Wrong or missing Margot key');
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => addWork(data, body, { now, by: 'margot' })));
+    }
+    const workItem = pathname.match(/^\/api\/work\/([\w-]+)$/);
+    if (workItem && req.method === 'PATCH') {
+      // Status and edits are yours; Margot adds ideas only.
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change work items');
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editWork(data, workItem[1], body, { now })));
     }
     const strat = pathname.match(/^\/api\/strategy\/([\w-]+)$/);
     if (strat && req.method === 'GET') return send(res, 200, strategyOf(await store.load(), strat[1]));

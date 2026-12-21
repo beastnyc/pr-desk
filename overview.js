@@ -6,14 +6,14 @@ export const COMPONENTS = [
   { n: 3, key: 'media', name: 'Media relations', view: 'board' },
   { n: 4, key: 'publicity', name: 'Publicity', view: 'today' },
   { n: 5, key: 'reputation', name: 'Reputation management', coming: 'a mentions log and a quarterly reputation check' },
-  { n: 6, key: 'thought', name: 'Thought leadership', view: 'terms' },
+  { n: 6, key: 'thought', name: 'Thought leadership', view: 'work' },
   { n: 7, key: 'content', name: 'Content and storytelling', coming: 'a story bank of your stories, tagged to brands and angles' },
-  { n: 8, key: 'digital', name: 'Digital and social PR', coming: 'campaigns, with a link to Publishing Desk' },
-  { n: 9, key: 'creators', name: 'Influencer and creator relations', coming: 'creators as contacts, and collaborations' },
-  { n: 10, key: 'community', name: 'Community relations', coming: 'community partners and initiatives' },
+  { n: 8, key: 'digital', name: 'Digital and social PR', view: 'work' },
+  { n: 9, key: 'creators', name: 'Influencer and creator relations', view: 'work' },
+  { n: 10, key: 'community', name: 'Community relations', view: 'work' },
   { n: 11, key: 'crisis', name: 'Crisis communications', view: 'crisis' },
-  { n: 12, key: 'public', name: 'Public affairs', coming: 'policymakers and institutions, and advocacy' },
-  { n: 13, key: 'internal', name: 'Internal communications', coming: 'your team, and team updates' },
+  { n: 12, key: 'public', name: 'Public affairs', view: 'work' },
+  { n: 13, key: 'internal', name: 'Internal communications', view: 'work' },
   { n: 14, key: 'events', name: 'Events and experiential PR', coming: 'events with dates, prep and follow-ups' },
   { n: 15, key: 'measure', name: 'Research, measurement and evaluation', view: 'coverage' },
 ];
@@ -43,12 +43,22 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
       : 'Not written yet')
     : `${brands.filter(written).length} of ${count(brands.length, 'brand')} ${brands.filter(written).length === 1 ? 'has' : 'have'} a strategy`;
   const positioned = brands.filter((b) => strategies[b.id]?.positioning).length;
+  const work = mine(data.work);
+  const workOf = (part) => {
+    const items = work.filter((w) => w.part === part);
+    return items.length ? `${count(items.length, 'piece of work', 'pieces of work')}, ${items.filter((w) => w.status === 'in progress').length} in progress` : 'Nothing yet';
+  };
   const live = {
     strategy,
+    digital: `${workOf('digital')} · posts live in Publishing Desk`,
+    creators: workOf('creators'),
+    community: workOf('community'),
+    public: workOf('public'),
+    internal: workOf('internal'),
     positioning: `${count(brands.length, 'brand')} · ${count(mine(data.angles).length, 'angle')} · ${brandId ? (positioned ? 'positioning set' : 'positioning not set') : `positioning ${positioned} of ${brands.length}`}`,
     media: `${count((data.contacts ?? []).length, 'contact')} · ${count(out.length, 'pitch out', 'pitches out')} · ${count(due.length, 'follow-up due', 'follow-ups due')}`,
     publicity: `${count(finds.length, 'open find from Margot', 'open finds from Margot')} · ${booked.length} booked`,
-    thought: `${count(termsCount, 'research term')} to build on`,
+    thought: `${count(termsCount, 'research term')} · ${workOf('thought')}`,
     crisis: crisis ? `Open now: ${crisis.title}` : `No crisis open · ${count(ready, 'approved statement')} ready`,
     measure: `${count(coverage.length, 'piece of coverage', 'pieces of coverage')} · ${booked.length} of ${count(pitched.length, 'pitch out', 'pitches out')} got a yes`,
   };
