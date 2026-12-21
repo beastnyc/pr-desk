@@ -218,7 +218,8 @@ function opportunityCard(o) {
       el('ul', { className: 'ideas' }, ...o.ideas.map((i) => el('li', {},
         el('span', { className: 'idea-format', textContent: IDEA_LABEL[i.format] ?? i.format }),
         el('strong', { textContent: i.title }),
-        ...(i.pitch ? [el('span', { className: 'meta', textContent: i.pitch })] : []))))));
+        ...(i.pitch ? [el('span', { className: 'meta', textContent: i.pitch })] : []),
+        ...(i.terms?.length ? [el('span', { className: 'by-margot', textContent: `Built on your term: ${i.terms.join(', ')}` })] : []))))));
   }
   const reach = o.contact.kind === 'email' ? el('span', { textContent: o.contact.value }) : safeLink(o.contact.value, 'open');
   card.append(el('span', { className: 'meta' }, `${ROUTE[o.contact.kind] ?? 'Contact'}: `, reach, ' · ', safeLink(o.sourceUrl, `Found via ${SOURCE[o.source] ?? o.source}`)));
@@ -483,6 +484,7 @@ async function load() {
     await loadCrisis();
     await loadDeck();
     await loadChat();
+    await loadTerms();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -632,6 +634,50 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
+let allTerms = [];
+
+function termCard(t) {
+  const card = el('li', { className: 'pitch term' },
+    el('span', { className: 'kind', textContent: t.kind ?? 'term' }),
+    el('strong', { textContent: t.name }));
+  if (t.about) card.append(el('p', { className: 'pitch-body', textContent: t.about }));
+  if (t.bestDescribes) card.append(el('details', {}, el('summary', { textContent: 'Best describes' }), el('p', { className: 'meta', textContent: t.bestDescribes })));
+  if (t.differs) card.append(el('details', {}, el('summary', { textContent: 'How it differs' }), el('p', { className: 'meta', textContent: t.differs })));
+  if (t.drafted?.length) card.append(el('span', { className: 'meta', textContent: 'AI draft in Terms Studio, not yet your words' }));
+  const make = el('button', { type: 'button', textContent: 'Make an angle from this' });
+  make.addEventListener('click', () => {
+    // Prefills Add angle; nothing is saved until you press Add angle.
+    const form = $('angle-form');
+    form.reset();
+    if ($('brand-switch').value) form.elements.brandId.value = $('brand-switch').value;
+    form.elements.title.value = t.name;
+    form.elements.hook.value = (t.about.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? t.about).slice(0, 200);
+    form.elements.story.value = t.bestDescribes;
+    location.hash = '#angles';
+    $('add-angle').open = true;
+    form.elements.hook.focus();
+  });
+  card.append(el('div', { className: 'actions' }, make));
+  return card;
+}
+
+function renderTerms() {
+  const q = $('terms-search').value.trim().toLowerCase();
+  const shown = allTerms.filter((t) => !q || `${t.name} ${t.about}`.toLowerCase().includes(q));
+  $('terms-list').replaceChildren(...(shown.length
+    ? shown.map(termCard)
+    : [el('li', { className: 'hint', textContent: allTerms.length ? 'No terms match.' : 'No terms yet.' })]));
+}
+
+async function loadTerms() {
+  const { available, terms } = await api('GET', '/api/terms');
+  $('terms-off').hidden = available;
+  allTerms = terms;
+  renderTerms();
+}
+
+$('terms-search').addEventListener('input', renderTerms);
+
 function chatBubble(m) {
   const li = el('li', { className: `chat-msg from-${m.from === 'margot' ? 'margot' : 'you'}` });
   li.append(el('span', { className: 'meta', textContent: m.from === 'margot' ? 'Margot' : 'You' }), el('p', { textContent: m.text }));
@@ -693,7 +739,7 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
-const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'margot'];
+const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

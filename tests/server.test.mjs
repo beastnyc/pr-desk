@@ -329,3 +329,15 @@ test('POST /api/chat passes the picked brand as context, and /api/chat/pitch mak
     assert.equal(approve.status, 403, 'her key still cannot approve it');
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('GET /api/terms lists your research terms read-only', async () => {
+  const terms = { list: async () => ({ available: true, terms: [{ id: 'term:X', name: 'X', about: 'y' }] }) };
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-srv-')) });
+  const server = createServer({ store, terms });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.deepEqual(await (await fetch(`${base}/api/terms`)).json(), { available: true, terms: [{ id: 'term:X', name: 'X', about: 'y' }] });
+    assert.equal((await fetch(`${base}/api/terms`, { method: 'POST', body: '{}' })).status, 404);
+  } finally { await new Promise((r) => server.close(r)); }
+});

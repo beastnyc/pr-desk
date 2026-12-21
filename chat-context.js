@@ -2,12 +2,12 @@ import { InputError } from './errors.js';
 import { addMargotDraft } from './pitches.js';
 import { openOpportunities } from './opportunities.js';
 
-const MAX = 6000;
+const MAX = 12000;
 const STATUSES = ['idea', 'draft', 'ready', 'sent', 'replied', 'booked'];
 
 // What Margot is told about the desk with each chat message. Contact names and
 // addresses are left out on purpose: she doesn't need them to talk strategy.
-export function chatContext(data, { brandId, today } = {}) {
+export function chatContext(data, { brandId, today, terms = [] } = {}) {
   const brand = brandId ? data.brands.find((b) => b.id === brandId) : null;
   const lines = [];
   const brands = brand ? [brand] : data.brands;
@@ -26,6 +26,12 @@ export function chatContext(data, { brandId, today } = {}) {
   const pitches = data.pitches.filter((p) => !brand || p.brandId === brand.id);
   const counts = STATUSES.map((s) => [s, pitches.filter((p) => p.status === s).length]).filter(([, n]) => n);
   lines.push(`Pitches: ${counts.length ? counts.map(([s, n]) => `${n} ${s}`).join(', ') : 'none yet'}`);
+  if (terms.length) {
+    // Her research: names plus one line, to build ideas from. Unpublished, so never shared as-is.
+    const first = (t) => (t.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? t).slice(0, 90);
+    lines.push('Your research terms (unpublished; Terms Studio. Use them to shape ideas; never publish their text without Bianca\'s OK, and the descriptions are drafts, not her words):',
+      ...terms.map((t) => `- ${t.name}${t.kind ? ` (${t.kind})` : ''}${t.about ? `: ${first(t.about)}` : ''}`));
+  }
   const out = `What PR Desk shows right now:\n${lines.join('\n')}`;
   return out.length > MAX ? `${out.slice(0, MAX - 20)}\n(more not shown)` : out;
 }

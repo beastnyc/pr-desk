@@ -31,7 +31,8 @@ function cleanIdeas(v) {
     const title = text(i?.title).slice(0, 160);
     if (!IDEA_FORMATS.includes(format)) throw new InputError(400, `An idea's format must be one of: ${IDEA_FORMATS.join(', ')}`);
     if (!title) throw new InputError(400, 'An idea needs a title');
-    return { format, title, pitch: text(i?.pitch).slice(0, 600) };
+    const terms = (Array.isArray(i?.terms) ? i.terms : []).map((t) => text(t).slice(0, 120)).filter(Boolean).slice(0, 3);
+    return { format, title, pitch: text(i?.pitch).slice(0, 600), terms };
   });
 }
 

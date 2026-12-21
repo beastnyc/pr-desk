@@ -38,7 +38,7 @@ test('with All brands, she gets every brand with its status, and never contact e
 test('the context is capped so a big desk cannot flood the message', () => {
   const d = data();
   for (let i = 0; i < 400; i += 1) d.angles.push({ id: `x${i}`, brandId: 'b1', title: `Angle ${i}`, hook: 'h'.repeat(80) });
-  assert.ok(chatContext(d, { brandId: 'b1', today: '2026-12-21' }).length <= 6000);
+  assert.ok(chatContext(d, { brandId: 'b1', today: '2026-12-21' }).length <= 12000);
 });
 
 // Same timestamp on both, as happens when a reply is saved in the same millisecond.
@@ -60,4 +60,17 @@ test('a pitch made from Margot\'s reply is labelled hers and keeps her words', (
 test('only Margot\'s own replies can become her drafts', () => {
   assert.throws(() => pitchFromChat(data(), chat, { messageId: 'm1', contactId: 'c1', brandId: 'b1', subject: 's' }), (e) => e.status === 400);
   assert.throws(() => pitchFromChat(data(), chat, { messageId: 'nope', contactId: 'c1', brandId: 'b1', subject: 's' }), (e) => e.status === 404);
+});
+
+test('Margot sees your research terms in chat, marked unpublished, without the drafts as your words', () => {
+  const terms = [
+    { id: 'term:Cascade Synthesis', name: 'Cascade Synthesis', kind: 'concept', about: 'Insights chain across domains. Each one unlocks another.', drafted: ['about'] },
+    { id: 'term:Infinite-tabs paralysis', name: 'Infinite-tabs paralysis', kind: 'concept', about: 'The freeze from too many open projects.', drafted: [] },
+  ];
+  const ctx = chatContext(data(), { brandId: 'b1', today: '2026-12-21', terms });
+  assert.match(ctx, /Your research terms \(unpublished/);
+  assert.match(ctx, /- Cascade Synthesis \(concept\): Insights chain across domains\./);
+  assert.doesNotMatch(ctx, /Each one unlocks another/, 'only the first sentence');
+  assert.match(ctx, /Infinite-tabs paralysis/);
+  assert.doesNotMatch(chatContext(data(), { brandId: 'b1', today: '2026-12-21' }), /research terms/);
 });
