@@ -34,9 +34,8 @@ test('live parts show real counts from the desk', () => {
   assert.equal(by.publicity.summary, '1 open find from Margot · 1 booked');
   assert.equal(by.positioning.summary, '2 brands · 3 angles · positioning 0 of 2');
   assert.equal(by.crisis.summary, 'No crisis open · 1 approved statement ready');
-  assert.equal(by.thought.summary, '99 research terms to build on');
+  assert.equal(by.thought.summary, '99 research terms · Nothing yet');
   assert.equal(by.measure.summary, '1 piece of coverage · 1 of 2 pitches out got a yes');
-  assert.equal(by.public.state, 'coming');
 });
 
 test('a picked brand narrows the counts', () => {
@@ -65,4 +64,20 @@ test('strategy is live: it shows what is written, or says it is not written yet'
   assert.equal(by.positioning.summary, '1 brand · 2 angles · positioning set');
   by = Object.fromEntries(overviewOf(d, { today: '2026-12-21' }).map((c) => [c.key, c]));
   assert.equal(by.strategy.summary, '1 of 2 brands has a strategy');
+});
+
+test('work items bring thought leadership, digital, creators, community, public affairs and internal to life', () => {
+  const d = data();
+  d.work = [
+    { id: 'w1', type: 'op-ed', part: 'thought', status: 'in progress', brandId: 'b1' },
+    { id: 'w2', type: 'keynote', part: 'thought', status: 'idea', brandId: 'b1' },
+    { id: 'w3', type: 'advocacy', part: 'public', status: 'done', brandId: null },
+  ];
+  const by = Object.fromEntries(overviewOf(d, { today: '2026-12-21', termsCount: 99 }).map((c) => [c.key, c]));
+  assert.equal(by.thought.summary, '99 research terms · 2 pieces of work, 1 in progress');
+  assert.equal(by.public.state, 'live');
+  assert.equal(by.public.view, 'work');
+  assert.equal(by.public.summary, '1 piece of work, 0 in progress');
+  assert.equal(by.internal.summary, 'Nothing yet');
+  assert.equal(by.digital.summary, 'Nothing yet · posts live in Publishing Desk');
 });

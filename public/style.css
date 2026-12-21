@@ -358,3 +358,8 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .comp.coming { background: transparent; border-style: dashed; }
 .comp.alert { border-color: var(--danger); }
 .pill-soft { justify-self: start; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--margot); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.chips button { padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+.chips button.on { background: var(--me); color: var(--me-ink); border-color: var(--me); }
+.work-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
+.work.closed { opacity: .6; }
