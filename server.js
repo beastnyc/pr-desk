@@ -7,6 +7,7 @@ import { InputError } from './errors.js';
 import { addAngle, editAngle } from './angles.js';
 import { addBrand, editBrand } from './brands.js';
 import { markFollowedUp, todayOf } from './today.js';
+import { addCoverage, editCoverage, listCoverage } from './coverage.js';
 import { addOpportunity, dismissOpportunity, openOpportunities, useOpportunity } from './opportunities.js';
 import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -111,6 +112,18 @@ export function createServer({
       if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot decide on her own finds');
       if (opp[2] === 'use') return send(res, 201, await mutate((data) => useOpportunity(data, opp[1], { now })));
       return send(res, 200, await mutate((data) => dismissOpportunity(data, opp[1], { now })));
+    }
+    if (pathname === '/api/coverage') {
+      if (req.method === 'GET') return send(res, 200, listCoverage(await store.load(), { brandId: searchParams.get('brand') || undefined }));
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addCoverage(data, body, { now })));
+      }
+    }
+    const cov = pathname.match(/^\/api\/coverage\/([\w-]+)$/);
+    if (cov && req.method === 'PATCH') {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editCoverage(data, cov[1], body, { now })));
     }
     if (pathname === '/api/board' && req.method === 'GET') {
       return send(res, 200, boardOf(await store.load(), { brandId: searchParams.get('brand') || undefined }));
