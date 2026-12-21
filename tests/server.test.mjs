@@ -18,7 +18,7 @@ test('GET /health says ok and counts each record type', async () => {
   await withServer(async (base) => {
     const res = await fetch(`${base}/health`);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, counts: { contacts: 0, angles: 0, pitches: 0, coverage: 0 } });
+    assert.deepEqual(await res.json(), { ok: true, counts: { brands: 0, contacts: 0, angles: 0, pitches: 0, coverage: 0 } });
   });
 });
 
@@ -95,12 +95,16 @@ test('home page has a Contacts screen', async () => {
 test('pitches API: create with warnings, edit, move, undo, board', async () => {
   await withServer(async (base) => {
     const c = (await call(base, 'POST', '/api/contacts', { name: 'Ana', role: 'editor', email: 'ana@example.com' })).body;
-    const angle = await call(base, 'POST', '/api/angles', { project: 'Bianca East', title: 'Lifelong amateur' });
+    const brand = await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal' });
+    assert.equal(brand.status, 201);
+    assert.equal((await call(base, 'GET', '/api/brands')).body[0].name, 'Bianca East');
+    assert.equal((await call(base, 'PATCH', `/api/brands/${brand.body.id}`, { status: 'live' })).body.status, 'live');
+    const angle = await call(base, 'POST', '/api/angles', { brandId: brand.body.id, title: 'Lifelong amateur' });
     assert.equal(angle.status, 201);
     assert.equal((await call(base, 'GET', '/api/angles')).body.length, 1);
     assert.equal((await call(base, 'PATCH', `/api/angles/${angle.body.id}`, { hook: 'h' })).body.hook, 'h');
 
-    const made = await call(base, 'POST', '/api/pitches', { contactId: c.id, project: 'Bianca East', angleId: angle.body.id });
+    const made = await call(base, 'POST', '/api/pitches', { contactId: c.id, brandId: brand.body.id, angleId: angle.body.id });
     assert.equal(made.status, 201);
     assert.deepEqual(made.body.warnings, []);
     const id = made.body.pitch.id;
@@ -112,7 +116,7 @@ test('pitches API: create with warnings, edit, move, undo, board', async () => {
     assert.equal((await call(base, 'POST', `/api/pitches/${id}/status`, { status: 'idea' })).body.status, 'idea');
     assert.equal((await call(base, 'POST', `/api/pitches/${id}/undo`)).body.status, 'draft');
 
-    const board = await call(base, 'GET', '/api/board?project=Bianca%20East');
+    const board = await call(base, 'GET', `/api/board?brand=${brand.body.id}`);
     assert.equal(board.body.columns.draft[0].id, id);
     assert.match(board.body.columns.draft[0].mailto, /^mailto:ana@example\.com\?subject=S&body=B$/);
     assert.equal((await call(base, 'PATCH', '/api/pitches/nope', { body: 'x' })).status, 404);
@@ -122,7 +126,7 @@ test('pitches API: create with warnings, edit, move, undo, board', async () => {
 test('home page has a Pitches screen', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(`${base}/`)).text();
-    for (const id of ['view-board', 'board', 'pitch-form', 'view-angles', 'angle-form', 'project-filter']) {
+    for (const id of ['view-board', 'board', 'pitch-form', 'view-angles', 'angle-form', 'brand-switch', 'brand-form']) {
       assert.match(html, new RegExp(`id="${id}"`), id);
     }
   });
