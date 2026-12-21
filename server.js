@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
 import { addContact, editContact, pitchWarnings } from './contacts.js';
 import { InputError } from './errors.js';
+import { addAngle, editAngle } from './angles.js';
+import { addPitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
@@ -39,7 +41,38 @@ export function createServer({ store = createStore({ dir: DEFAULT_DATA }), now =
     return run;
   };
 
-  async function api(req, res, pathname) {
+  async function api(req, res, pathname, searchParams) {
+    if (pathname === '/api/angles') {
+      if (req.method === 'GET') return send(res, 200, (await store.load()).angles);
+      if (req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addAngle(data, body, { now })));
+      }
+    }
+    const angle = pathname.match(/^\/api\/angles\/([\w-]+)$/);
+    if (angle && req.method === 'PATCH') {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editAngle(data, angle[1], body, { now })));
+    }
+    if (pathname === '/api/pitches' && req.method === 'POST') {
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => addPitch(data, body, { now })));
+    }
+    if (pathname === '/api/board' && req.method === 'GET') {
+      return send(res, 200, boardOf(await store.load(), { project: searchParams.get('project') || undefined }));
+    }
+    const pitch = pathname.match(/^\/api\/pitches\/([\w-]+)(?:\/(status|undo))?$/);
+    if (pitch && req.method === 'PATCH' && !pitch[2]) {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editPitch(data, pitch[1], body, { now })));
+    }
+    if (pitch && req.method === 'POST' && pitch[2] === 'status') {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => setStatus(data, pitch[1], body, { now })));
+    }
+    if (pitch && req.method === 'POST' && pitch[2] === 'undo') {
+      return send(res, 200, await mutate((data) => undoStatus(data, pitch[1], { now })));
+    }
     if (pathname === '/api/contacts') {
       if (req.method === 'GET') {
         const { contacts } = await store.load();
@@ -71,10 +104,10 @@ export function createServer({ store = createStore({ dir: DEFAULT_DATA }), now =
   }
 
   return http.createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost');
     try {
       if (req.method === 'GET' && pathname === '/health') return await health(res);
-      if (pathname.startsWith('/api/')) return await api(req, res, pathname);
+      if (pathname.startsWith('/api/')) return await api(req, res, pathname, searchParams);
       const file = req.method === 'GET' && STATIC[pathname];
       if (file) {
         res.writeHead(200, { 'content-type': file[1] });

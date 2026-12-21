@@ -91,3 +91,39 @@ test('home page has a Contacts screen', async () => {
     assert.match(js.headers.get('content-type'), /javascript/);
   });
 });
+
+test('pitches API: create with warnings, edit, move, undo, board', async () => {
+  await withServer(async (base) => {
+    const c = (await call(base, 'POST', '/api/contacts', { name: 'Ana', role: 'editor', email: 'ana@example.com' })).body;
+    const angle = await call(base, 'POST', '/api/angles', { project: 'Bianca East', title: 'Lifelong amateur' });
+    assert.equal(angle.status, 201);
+    assert.equal((await call(base, 'GET', '/api/angles')).body.length, 1);
+    assert.equal((await call(base, 'PATCH', `/api/angles/${angle.body.id}`, { hook: 'h' })).body.hook, 'h');
+
+    const made = await call(base, 'POST', '/api/pitches', { contactId: c.id, project: 'Bianca East', angleId: angle.body.id });
+    assert.equal(made.status, 201);
+    assert.deepEqual(made.body.warnings, []);
+    const id = made.body.pitch.id;
+
+    const edited = await call(base, 'PATCH', `/api/pitches/${id}`, { subject: 'S', body: 'B' });
+    assert.equal(edited.body.status, 'draft');
+
+    assert.equal((await call(base, 'POST', `/api/pitches/${id}/status`, { status: 'sent' })).status, 409);
+    assert.equal((await call(base, 'POST', `/api/pitches/${id}/status`, { status: 'idea' })).body.status, 'idea');
+    assert.equal((await call(base, 'POST', `/api/pitches/${id}/undo`)).body.status, 'draft');
+
+    const board = await call(base, 'GET', '/api/board?project=Bianca%20East');
+    assert.equal(board.body.columns.draft[0].id, id);
+    assert.match(board.body.columns.draft[0].mailto, /^mailto:ana@example\.com\?subject=S&body=B$/);
+    assert.equal((await call(base, 'PATCH', '/api/pitches/nope', { body: 'x' })).status, 404);
+  });
+});
+
+test('home page has a Pitches screen', async () => {
+  await withServer(async (base) => {
+    const html = await (await fetch(`${base}/`)).text();
+    for (const id of ['pitches', 'board', 'pitch-form', 'angles', 'angle-form', 'project-filter']) {
+      assert.match(html, new RegExp(`id="${id}"`), id);
+    }
+  });
+});

@@ -12,9 +12,48 @@
 <body>
   <header>
     <h1>PR Desk</h1>
+    <nav class="tabs">
+      <a href="#pitches">Pitches</a>
+      <a href="#contacts">Contacts</a>
+    </nav>
   </header>
   <main>
-    <section id="contacts">
+    <section id="pitches">
+      <div class="toolbar">
+        <h2>Pitches</h2>
+        <label>Project <select id="project-filter"><option value="">All projects</option></select></label>
+      </div>
+      <div id="board"></div>
+      <details id="new-pitch">
+        <summary><h2>New pitch</h2></summary>
+        <form id="pitch-form">
+          <label>Contact <select name="contactId" required></select></label>
+          <div id="pitch-warnings"></div>
+          <label>Project <input name="project" list="project-names" autocomplete="off" required></label>
+          <label>Angle <select name="angleId"><option value="">No angle yet</option></select></label>
+          <label>Subject <input name="subject" autocomplete="off"></label>
+          <label>Pitch <textarea name="body" rows="8" placeholder="Leave empty to save it as an idea"></textarea></label>
+          <button type="submit" class="primary">Save pitch</button>
+        </form>
+      </details>
+      <details id="angles">
+        <summary><h2>Story angles</h2></summary>
+        <ul id="angle-list"></ul>
+        <form id="angle-form">
+          <label>Project <input name="project" list="project-names" autocomplete="off" required></label>
+          <label>Title <input name="title" autocomplete="off" required></label>
+          <label>One-line hook <input name="hook" autocomplete="off"></label>
+          <label>The longer story <textarea name="story" rows="4"></textarea></label>
+          <label>Proof points <input name="proofPoints" autocomplete="off" placeholder="Separated by commas"></label>
+          <button type="submit">Add angle</button>
+        </form>
+      </details>
+      <datalist id="project-names">
+        <option value="Bianca East"><option value="My Hyperfix"><option value="East Autism Foundation">
+        <option value="Polyversatility Studies"><option value="Manyfold"><option value="Matcha Goblin"><option value="Cherry Sauce">
+      </datalist>
+    </section>
+    <section id="contacts" hidden>
       <h2>Contacts</h2>
       <p class="hint">Journalists, hosts and editors you might pitch. Kept only on the Mini.</p>
       <ul id="contact-list"></ul>
