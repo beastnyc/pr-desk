@@ -30,6 +30,7 @@
     <nav class="views" aria-label="Media and visibility">
       <a href="#board" data-view="board">Pitch board</a>
       <a href="#work" data-view="work">Work</a>
+      <a href="#events" data-view="events">Events</a>
       <a href="#coverage" data-view="coverage">Coverage</a>
       <a href="#deck" data-view="deck">Pitch deck</a>
     </nav>
@@ -83,6 +84,33 @@
         <p class="meta" id="strategy-saved"></p>
         <button type="submit" class="primary">Save strategy</button>
       </form>
+    </section>
+
+    <section id="view-events" data-view="events" hidden>
+      <h1>Events</h1>
+      <p class="hint">Talks, panels, launches and meetups. Each gets a prep checklist for your role, and a follow-up reminder in Today two working days after. Past events move to done on their own.</p>
+      <ul id="event-list" class="work-list"></ul>
+      <details id="add-event">
+        <summary><h2>Add an event</h2></summary>
+        <form id="event-form">
+          <label>Title <input name="title" autocomplete="off" required></label>
+          <label>Date <input name="date" type="date" required></label>
+          <label>Your role
+            <select name="role">
+              <option value="speaker">Speaker</option>
+              <option value="panelist">Panelist</option>
+              <option value="host">Host</option>
+              <option value="attendee">Attendee</option>
+            </select>
+          </label>
+          <label>Where <input name="place" autocomplete="off" placeholder="City and venue, or Online"></label>
+          <label>Link <input name="url" type="url" placeholder="https://"></label>
+          <label>Brand <select name="brandId"><option value="">No brand</option></select></label>
+          <label>Notes <textarea name="notes" rows="2"></textarea></label>
+          <p class="meta" id="event-from-find" hidden></p>
+          <button type="submit" class="primary">Add event</button>
+        </form>
+      </details>
     </section>
 
     <section id="view-stories" data-view="stories" hidden>
@@ -171,6 +199,8 @@
       <ul id="today-replies" class="today-list"></ul>
       <h3 class="today-head">No answer after your follow-up</h3>
       <ul id="today-no-reply" class="today-list"></ul>
+      <h3 class="today-head">Follow up after events</h3>
+      <ul id="today-events" class="today-list"></ul>
     </section>
 
     <section id="view-board" data-view="board" hidden>

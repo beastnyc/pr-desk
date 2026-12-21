@@ -1,5 +1,6 @@
 import { contactGroup } from './contacts.js';
 import { reputationOf } from './mentions.js';
+import { eventFollowUpsDue, listEvents } from './events.js';
 
 // The 15 parts of PR, each with a one-line status from what PR Desk holds.
 // Parts not built yet say what's coming, so the Overview is honest about gaps.
@@ -17,7 +18,7 @@ export const COMPONENTS = [
   { n: 11, key: 'crisis', name: 'Crisis communications', view: 'crisis' },
   { n: 12, key: 'public', name: 'Public affairs', view: 'work' },
   { n: 13, key: 'internal', name: 'Internal communications', view: 'work' },
-  { n: 14, key: 'events', name: 'Events and experiential PR', coming: 'events with dates, prep and follow-ups' },
+  { n: 14, key: 'events', name: 'Events and experiential PR', view: 'events' },
   { n: 15, key: 'measure', name: 'Research, measurement and evaluation', view: 'coverage' },
 ];
 
@@ -61,7 +62,15 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
     rep.checkDue ? 'quarterly check due' : 'checked this quarter',
   ].filter(Boolean).join(' · ');
   const stories = mine(data.stories);
+  const events = listEvents(data, { today, brandId });
+  const upcoming = events.filter((e) => e.state === 'upcoming');
+  const eventDue = crisis ? 0 : eventFollowUpsDue(data, { today, brandId }).length;
+  const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const eventsLine = events.length
+    ? [`${upcoming.length} upcoming`, upcoming[0] ? `next: ${upcoming[0].title}, ${day(upcoming[0].date)}` : null, eventDue ? count(eventDue, 'follow-up due', 'follow-ups due') : null].filter(Boolean).join(' · ')
+    : 'No events yet';
   const live = {
+    events: eventsLine,
     reputation,
     content: stories.length ? `${count(stories.length, 'story', 'stories')} · ${stories.filter((s) => s.inDeck).length} in the deck` : 'No stories banked yet',
     strategy,

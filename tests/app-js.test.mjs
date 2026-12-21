@@ -8,7 +8,7 @@ const count = (re) => (src.match(re) ?? []).length;
 // Guards against a handler being wired up inside another handler, which made every
 // later save run twice (found 2026-12-21: adding a contact re-registered the pitch form).
 test('each form and control is wired up exactly once, at the top level', () => {
-  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form', 'mention-form', 'watch-form', 'check-form', 'story-form']) {
+  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form', 'mention-form', 'watch-form', 'check-form', 'story-form', 'event-form']) {
     const re = new RegExp(`^\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'gm');
     const all = new RegExp(`\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'g');
     assert.equal(count(all), count(re), `${id}: a listener is registered somewhere other than the top level`);
@@ -186,4 +186,15 @@ test('story cards show your words as text, pick for the deck by hand, and Publis
   assert.doesNotMatch(card, /innerHTML/);
   assert.match(src, /function publishingDeskUrl\(/);
   assert.match(src, /8453[\s\S]{0,80}8452/);
+});
+
+test('event cards tick their checklist by hand, and a find can become an event without saving anything', () => {
+  const card = src.slice(src.indexOf('function eventCard('), src.indexOf('async function loadEvents('));
+  assert.match(card, /api\('PATCH', `\/api\/events\/\$\{e\.id\}`, \{ checklist/);
+  assert.doesNotMatch(card, /innerHTML/);
+  const opp = src.slice(src.indexOf('function opportunityCard('), src.indexOf('function fillList('));
+  assert.match(opp, /Make it an event/);
+  const start = src.slice(src.indexOf('function startEvent('), src.indexOf('function startEvent(') + 600);
+  assert.match(start, /location\.hash = '#events'/);
+  assert.doesNotMatch(start, /api\(/);
 });

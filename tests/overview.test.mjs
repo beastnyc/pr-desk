@@ -122,3 +122,18 @@ test('content and storytelling is live: stories banked and how many are in the d
   c = overviewOf(d, { today: '2026-12-21', brandId: 'b2' }).find((x) => x.key === 'content');
   assert.equal(c.summary, '1 story · 0 in the deck');
 });
+
+test('events are live: upcoming count, the next one, and follow-ups due', () => {
+  const d = data();
+  let ev = overviewOf(d, { today: '2026-12-21' }).find((x) => x.key === 'events');
+  assert.equal(ev.state, 'live');
+  assert.equal(ev.view, 'events');
+  assert.equal(ev.summary, 'No events yet');
+  d.events = [
+    { id: 'e1', brandId: 'b1', title: 'Autscape', date: '2027-08-10', status: 'planned', followUpOn: '2027-08-12' },
+    { id: 'e2', brandId: 'b1', title: 'CUNY panel', date: '2027-01-08', status: 'planned', followUpOn: '2027-01-12' },
+    { id: 'e3', brandId: 'b1', title: 'Meetup', date: '2026-12-10', status: 'planned', followUpOn: '2026-12-14', followedUpAt: null },
+  ];
+  ev = overviewOf(d, { today: '2026-12-21' }).find((x) => x.key === 'events');
+  assert.equal(ev.summary, '2 upcoming · next: CUNY panel, Jan 8 · 1 follow-up due');
+});

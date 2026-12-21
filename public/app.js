@@ -249,7 +249,9 @@ function opportunityCard(o) {
   dismiss.addEventListener('click', async () => {
     try { await api('POST', `/api/opportunities/${o.id}/dismiss`); await load(); } catch (err) { showError(err.message); }
   });
-  card.append(el('div', { className: 'actions' }, use, dismiss));
+  const asEvent = el('button', { type: 'button', textContent: 'Make it an event' });
+  asEvent.addEventListener('click', () => startEvent(o));
+  card.append(el('div', { className: 'actions' }, use, dismiss, asEvent));
   return card;
 }
 
@@ -269,6 +271,7 @@ async function loadToday() {
   fillList('today-ready', t.readyToSend.map(pitchCard), 'Nothing approved and waiting to send.');
   fillList('today-replies', t.repliesWaiting.map(pitchCard), 'No replies waiting on you.');
   fillList('today-no-reply', t.noReplyDue.map((p) => followUpCard(p, true)), 'Nothing to close.');
+  fillList('today-events', t.eventFollowUps.map(eventCard), 'No event follow-ups due.');
 }
 
 const COVERAGE_TYPE = { article: 'Article', podcast: 'Podcast', quote: 'Quote', mention: 'Mention', video: 'Video', talk: 'Talk' };
@@ -510,6 +513,7 @@ async function load() {
     await loadWork();
     await loadMentions();
     await loadStories();
+    await loadEvents();
     renderAngles();
     contactFilters();
   } catch (err) { showError(err.message); }
@@ -535,7 +539,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions(), loadStories()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions(), loadStories(), loadEvents()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -884,6 +888,89 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
+const EVENT_STATE = { upcoming: 'Upcoming', done: 'Done', cancelled: 'Cancelled' };
+const openPrep = new Set(); // events whose checklist you have open, kept open across redraws
+
+function eventCard(e) {
+  const brand = brands.find((b) => b.id === e.brandId);
+  const card = el('li', { className: `pitch event ${e.state ?? ''}` },
+    el('span', { className: 'kind', textContent: [cap(e.role), brand?.name, e.place].filter(Boolean).join(' · ') }),
+    el('strong', {}, e.url ? safeLink(e.url, e.title) : e.title),
+    el('span', { className: 'st', textContent: `${shortDay(e.date)} ${e.date.slice(0, 4)}${e.state ? ` · ${EVENT_STATE[e.state]}` : ''}` }));
+  if (e.notes) card.append(el('p', { className: 'meta', textContent: e.notes }));
+  if (e.state === 'upcoming' || !e.state) {
+    const done = e.checklist.filter((c) => c.done).length;
+    const prep = el('details', { open: openPrep.has(e.id) });
+    prep.addEventListener('toggle', () => { if (prep.open) openPrep.add(e.id); else openPrep.delete(e.id); });
+    card.append(prep);
+    prep.append(el('summary', { textContent: `Prep ${done} of ${e.checklist.length}` }),
+      el('ul', { className: 'checklist' }, ...e.checklist.map((c, i) => {
+        const box = el('input', { type: 'checkbox', checked: c.done });
+        box.addEventListener('change', async () => {
+          const checklist = e.checklist.map((x, j) => ({ text: x.text, done: j === i ? box.checked : x.done }));
+          try { await api('PATCH', `/api/events/${e.id}`, { checklist }); await loadEvents(); } catch (err) { showError(err.message); }
+        });
+        return el('li', {}, el('label', { className: 'inline' }, box, ` ${c.text}`));
+      })));
+  }
+  const actions = el('div', { className: 'actions' });
+  if (e.state === 'done' && !e.followedUpAt) {
+    const followed = el('button', { type: 'button', textContent: `Followed up${e.followUpOn ? ` (due ${shortDay(e.followUpOn)})` : ''}` });
+    followed.addEventListener('click', async () => {
+      try { await api('POST', `/api/events/${e.id}/followed-up`); await loadEvents(); await loadToday(); await loadOverview(); } catch (err) { showError(err.message); }
+    });
+    actions.append(followed);
+  }
+  if (e.state === 'upcoming') {
+    const cancel = el('button', { type: 'button', textContent: 'Mark cancelled' });
+    cancel.addEventListener('click', async () => {
+      try { await api('PATCH', `/api/events/${e.id}`, { status: 'cancelled' }); await loadEvents(); await loadOverview(); } catch (err) { showError(err.message); }
+    });
+    actions.append(cancel);
+  }
+  if (actions.children.length) card.append(actions);
+  return card;
+}
+
+async function loadEvents() {
+  const brandId = $('brand-switch').value;
+  const items = await api('GET', `/api/events${brandId ? `?brand=${encodeURIComponent(brandId)}` : ''}`);
+  $('event-list').replaceChildren(...(items.length ? items.map(eventCard) : [el('li', { className: 'hint', textContent: 'No events yet. A speaking find from Margot can become one.' })]));
+  const f = $('event-form').elements;
+  const keep = f.brandId.value || brandId;
+  f.brandId.replaceChildren(el('option', { value: '', textContent: 'No brand' }), ...brands.map((b) => el('option', { value: b.id, textContent: b.name })));
+  f.brandId.value = keep;
+}
+
+// Fills the event form from one of Margot's finds. Nothing is saved until you add it.
+function startEvent(o) {
+  const form = $('event-form');
+  form.reset();
+  form.elements.title.value = o.title;
+  if (/^https:\/\//.test(o.sourceUrl ?? '')) form.elements.url.value = o.sourceUrl;
+  if (o.brandId) form.elements.brandId.value = o.brandId;
+  form.elements.role.value = 'speaker';
+  $('event-from-find').textContent = `From Margot's find. Add the event's own date${o.deadline ? ` (the find's deadline is ${shortDay(o.deadline)})` : ''}.`;
+  $('event-from-find').hidden = false;
+  $('add-event').open = true;
+  location.hash = '#events';
+}
+
+$('event-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const f = new FormData(form);
+  try {
+    await api('POST', '/api/events', { title: f.get('title'), date: f.get('date'), role: f.get('role'), place: f.get('place'), url: f.get('url'), brandId: f.get('brandId'), notes: f.get('notes') });
+    form.reset();
+    $('event-from-find').hidden = true;
+    $('add-event').open = false;
+    await loadEvents();
+    await loadToday();
+    await loadOverview();
+  } catch (err) { showError(err.message); }
+});
+
 // Publishing Desk runs beside PR Desk on the Mini: tailnet 8453 -> 8452, local 5195 -> 5194.
 function publishingDeskUrl() {
   const port = { 8453: 8452, 5195: 5194 }[location.port] ?? 8452;
@@ -1033,7 +1120,7 @@ $('reputation-check').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['overview', 'today', 'strategy', 'stories', 'work', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'terms', 'margot'];
+const VIEWS = ['overview', 'today', 'strategy', 'stories', 'work', 'events', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';
