@@ -2,7 +2,7 @@ import * as realFs from 'node:fs/promises';
 import path from 'node:path';
 import { migrateBrands } from './brands.js';
 
-export const EMPTY = Object.freeze({ brands: [], contacts: [], angles: [], pitches: [], coverage: [] });
+export const EMPTY = Object.freeze({ brands: [], contacts: [], angles: [], pitches: [], coverage: [], opportunities: [] });
 const KEEP_BACKUPS = 10;
 
 // All record types live in one file, so a pitch and the contact it points at

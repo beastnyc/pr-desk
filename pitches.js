@@ -134,7 +134,7 @@ export function decoratePitch(data, p) {
   const brand = data.brands.find((b) => b.id === p.brandId);
   return {
     ...p,
-    contact: c ? { id: c.id, name: c.name, outlet: c.outlet, email: c.email } : null,
+    contact: c ? { id: c.id, name: c.name, outlet: c.outlet, email: c.email, links: c.links ?? [] } : null,
     brand: brand ? { id: brand.id, name: brand.name } : null,
     angle: p.angleId ? data.angles.find((a) => a.id === p.angleId)?.title ?? null : null,
     mailto: mailtoFor(data, p),

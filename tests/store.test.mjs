@@ -7,10 +7,10 @@ import { createStore, EMPTY } from '../store.js';
 
 const tmp = () => mkdtemp(path.join(tmpdir(), 'prd-store-'));
 
-test('load on a fresh folder returns the five empty lists', async () => {
+test('load on a fresh folder returns the six empty lists', async () => {
   const store = createStore({ dir: await tmp() });
-  assert.deepEqual(await store.load(), { brands: [], contacts: [], angles: [], pitches: [], coverage: [] });
-  assert.deepEqual(EMPTY, { brands: [], contacts: [], angles: [], pitches: [], coverage: [] });
+  assert.deepEqual(await store.load(), { brands: [], contacts: [], angles: [], pitches: [], coverage: [], opportunities: [] });
+  assert.deepEqual(EMPTY, { brands: [], contacts: [], angles: [], pitches: [], coverage: [], opportunities: [] });
 });
 
 test('save then load round-trips the data', async () => {

@@ -53,3 +53,18 @@ test('Today loads from /api/today and offers one follow-up and closing as no rep
   assert.match(src, /'Close as no reply'/);
   assert.match(src, /await loadToday\(\);/);
 });
+
+test('Today shows Margot\'s finds with Use and Dismiss, linking only https sources', () => {
+  assert.equal(count(/^function opportunityCard\(/gm), 1);
+  assert.match(src, /api\('GET', '\/api\/opportunities'/);
+  assert.match(src, /\/use`\)/);
+  assert.match(src, /\/dismiss`\)/);
+  assert.match(src, /fillList\('today-opportunities'/);
+  const card = src.slice(src.indexOf('function opportunityCard('));
+  assert.match(card.slice(0, card.indexOf('\n}\n')), /safeLink\(/);
+  assert.match(src, /function safeLink\([\s\S]*?protocol === 'https:'/);
+});
+
+test('a pitch to someone with no email shows their contact link instead of Open in Mail', () => {
+  assert.match(src, /'Pitch through '/);
+});

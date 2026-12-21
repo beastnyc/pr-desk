@@ -1,0 +1,119 @@
+import { randomUUID } from 'node:crypto';
+import { InputError } from './errors.js';
+import { requireBrand } from './brands.js';
+import { addContact, ROLES } from './contacts.js';
+import { addPitch } from './pitches.js';
+import { isDay } from './dates.js';
+
+// Places Margot finds pitch openings. "email" = a digest such as HARO; "web" = her web search.
+export const SOURCES = ['bluesky', 'email', 'web'];
+// How you reach the person: an email address, or an https page (a form, a booking link, a profile to DM).
+export const ROUTES = ['email', 'form', 'link', 'dm'];
+export const MAX_PER_DAY = 5;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+const isHttps = (v) => { try { return new URL(v).protocol === 'https:'; } catch { return false; } };
+
+function findOpp(data, id) {
+  const o = data.opportunities.find((x) => x.id === id);
+  if (!o) throw new InputError(404, 'No opportunity with that id');
+  return o;
+}
+
+// Margot files one find. She must show where it came from and how to reach them;
+// she never invents an address, and nobody marked do not contact gets through.
+export function addOpportunity(data, body = {}, { now = () => new Date(), today, newId = randomUUID } = {}) {
+  data.opportunities ??= [];
+  const source = text(body.source);
+  if (!SOURCES.includes(source)) throw new InputError(400, `Source must be one of: ${SOURCES.join(', ')}`);
+  const sourceUrl = text(body.sourceUrl);
+  if (!isHttps(sourceUrl)) throw new InputError(400, 'A find needs the https link where you saw it');
+  const title = text(body.title);
+  if (!title) throw new InputError(400, 'A find needs a title');
+  const brandId = requireBrand(data, text(body.brandId)).id;
+  const angleId = text(body.angleId) || null;
+  if (angleId && !data.angles.some((a) => a.id === angleId)) throw new InputError(400, 'No angle with that id');
+  const kind = text(body.contact?.kind);
+  const value = text(body.contact?.value);
+  if (!ROUTES.includes(kind)) throw new InputError(400, `A find needs a way to reach them (${ROUTES.join(', ')})`);
+  if (kind === 'email' ? !EMAIL.test(value) : !isHttps(value)) throw new InputError(400, kind === 'email' ? 'That email is not an address' : 'The contact link must be https');
+  const deadline = text(body.deadline);
+  if (deadline && !isDay(deadline)) throw new InputError(400, 'Deadline must be YYYY-MM-DD');
+  const role = ROLES.includes(text(body.role)) ? text(body.role) : 'journalist';
+  if (data.opportunities.some((o) => o.sourceUrl === sourceUrl)) throw new InputError(409, 'Already seen this one');
+  if (kind === 'email') {
+    const blocked = data.contacts.find((c) => c.doNotContact && c.email.toLowerCase() === value.toLowerCase());
+    if (blocked) throw new InputError(409, `${blocked.name} is marked do not contact`);
+  }
+  if (data.opportunities.filter((o) => o.foundOn === today).length >= MAX_PER_DAY) {
+    throw new InputError(429, `Margot already filed ${MAX_PER_DAY} finds today`);
+  }
+  const at = now().toISOString();
+  const opp = {
+    id: newId(), source, sourceUrl, title, request: text(body.request), outlet: text(body.outlet),
+    requester: text(body.requester), role, brandId, angleId, whyFit: text(body.whyFit), deadline: deadline || null,
+    contact: { kind, value }, draftSubject: text(body.draftSubject), draftBody: text(body.draftBody),
+    status: 'new', pitchId: null, foundOn: today, createdAt: at, updatedAt: at,
+  };
+  data.opportunities.push(opp);
+  return opp;
+}
+
+export function openOpportunities(data, { today, brandId } = {}) {
+  const brands = new Map(data.brands.map((b) => [b.id, b]));
+  const angles = new Map(data.angles.map((a) => [a.id, a]));
+  return (data.opportunities ?? [])
+    .filter((o) => o.status === 'new' && (!o.deadline || o.deadline >= today) && (!brandId || o.brandId === brandId))
+    .sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.createdAt.localeCompare(b.createdAt))
+    .map((o) => ({
+      ...o,
+      brand: brands.has(o.brandId) ? { id: o.brandId, name: brands.get(o.brandId).name } : null,
+      angle: o.angleId ? angles.get(o.angleId)?.title ?? null : null,
+    }));
+}
+
+function contactFor(data, o, opts) {
+  if (o.contact.kind === 'email') {
+    const known = data.contacts.find((c) => c.email.toLowerCase() === o.contact.value.toLowerCase());
+    if (known?.doNotContact) throw new InputError(409, `${known.name} is marked do not contact`);
+    if (known) return known;
+  }
+  return addContact(data, {
+    name: o.requester || o.outlet || 'Unknown',
+    outlet: o.outlet,
+    role: o.role,
+    email: o.contact.kind === 'email' ? o.contact.value : '',
+    links: o.contact.kind === 'email' ? [] : [o.contact.value],
+    notes: `Found by Margot: ${o.sourceUrl}`,
+  }, opts);
+}
+
+// You chose to go for it: it becomes a pitch (an idea, or Margot's labelled draft) for you to finish and approve.
+export function useOpportunity(data, id, { now = () => new Date() } = {}) {
+  const o = findOpp(data, id);
+  if (o.status !== 'new') throw new InputError(409, `This find is already ${o.status}`);
+  const contact = contactFor(data, o, { now });
+  const draft = Boolean(o.draftSubject && o.draftBody);
+  const result = addPitch(data, {
+    contactId: contact.id, brandId: o.brandId, angleId: o.angleId ?? '',
+    subject: draft ? o.draftSubject : '', body: draft ? o.draftBody : '',
+  }, { now });
+  result.pitch.opportunityId = o.id;
+  if (draft) result.pitch.draftedBy = 'margot';
+  result.pitch.margotNote = o.whyFit;
+  result.pitch.sourceUrl = o.sourceUrl;
+  if (!draft) result.pitch.subject = '';
+  o.status = 'used';
+  o.pitchId = result.pitch.id;
+  o.updatedAt = now().toISOString();
+  return { opportunity: o, pitch: result.pitch, warnings: result.warnings };
+}
+
+export function dismissOpportunity(data, id, { now = () => new Date() } = {}) {
+  const o = findOpp(data, id);
+  if (o.status !== 'new') throw new InputError(409, `This find is already ${o.status}`);
+  o.status = 'dismissed';
+  o.updatedAt = now().toISOString();
+  return o;
+}

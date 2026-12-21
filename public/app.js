@@ -87,16 +87,15 @@ function editForm(p) {
 }
 
 function pitchCard(p) {
-  const who = p.contact ? [p.contact.name, p.contact.outlet].filter(Boolean).join(' · ') : 'Unknown contact';
+  const who = p.contact ? [...new Set([p.contact.name, p.contact.outlet].filter(Boolean))].join(' · ') : 'Unknown contact';
   const card = el('li', { className: `pitch ${p.status}` },
     el('span', { className: 'kind', textContent: p.brand?.name ?? '' }),
     el('strong', { textContent: p.subject || '(no subject yet)' }),
     el('span', { className: 'meta', textContent: who + (p.angle ? ` · ${p.angle}` : '') }),
   );
-  if (p.draftedBy === 'margot') {
-    card.append(el('span', { className: 'by-margot', textContent: 'Drafted by Margot' }));
-    if (p.margotNote) card.append(el('span', { className: 'meta', textContent: p.margotNote }));
-  }
+  if (p.draftedBy === 'margot') card.append(el('span', { className: 'by-margot', textContent: 'Drafted by Margot' }));
+  if (p.margotNote) card.append(el('span', { className: 'meta', textContent: `Margot: ${p.margotNote}` }));
+  if (p.sourceUrl) card.append(el('span', { className: 'meta' }, safeLink(p.sourceUrl, 'Where Margot found this')));
   if (p.status === 'ready') card.append(el('span', { className: 'st', textContent: `Approved ${p.approvedAt?.slice(0, 10) ?? ''}`.trim() }));
   if (p.sentAt) card.append(el('span', { className: 'meta', textContent: `Sent ${p.sentAt.slice(0, 10)}` }));
   if (p.body) card.append(el('details', {}, el('summary', { textContent: 'Read pitch' }), el('p', { className: 'pitch-body', textContent: p.body })));
@@ -110,6 +109,7 @@ function pitchCard(p) {
     row.append(approve);
   }
   if (p.mailto && p.status === 'ready') row.append(el('a', { className: 'button', href: p.mailto, textContent: 'Open in Mail' }));
+  if (!p.mailto && p.contact?.links?.length) card.append(el('span', { className: 'meta' }, 'Pitch through ', safeLink(p.contact.links[0], 'their page')));
   for (const [to, label] of ACTIONS[p.status] ?? []) {
     const b = el('button', { type: 'button', textContent: label });
     if (to === 'sent' && p.status === 'ready') {
@@ -183,13 +183,48 @@ function followUpCard(p, closing) {
   return card;
 }
 
+function safeLink(url, label) {
+  try {
+    if (new URL(url).protocol === 'https:') return el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: label });
+  } catch { /* not a URL */ }
+  return el('span', { textContent: label });
+}
+
+const SOURCE = { bluesky: 'Bluesky request', email: 'Email digest', web: 'Web search' };
+const ROUTE = { email: 'Email', form: 'Form', link: 'Booking link', dm: 'Message' };
+
+function opportunityCard(o) {
+  const who = [o.requester, o.outlet].filter(Boolean).join(' · ');
+  const card = el('li', { className: 'pitch opportunity' },
+    el('span', { className: 'kind', textContent: [o.brand?.name, o.angle].filter(Boolean).join(' · ') }),
+    el('strong', { textContent: o.title }));
+  if (who) card.append(el('span', { className: 'meta', textContent: who }));
+  if (o.whyFit) card.append(el('span', { className: 'by-margot', textContent: `Margot: ${o.whyFit}` }));
+  if (o.deadline) card.append(el('span', { className: 'st', textContent: `Deadline ${shortDay(o.deadline)}` }));
+  if (o.request) card.append(el('details', {}, el('summary', { textContent: 'Read the request' }), el('p', { className: 'pitch-body', textContent: o.request })));
+  const reach = o.contact.kind === 'email' ? el('span', { textContent: o.contact.value }) : safeLink(o.contact.value, 'open');
+  card.append(el('span', { className: 'meta' }, `${ROUTE[o.contact.kind] ?? 'Contact'}: `, reach, ' · ', safeLink(o.sourceUrl, `Found via ${SOURCE[o.source] ?? o.source}`)));
+  const use = el('button', { type: 'button', className: 'primary', textContent: o.draftSubject ? 'Use Margot\'s draft' : 'Use' });
+  use.addEventListener('click', async () => {
+    try { await api('POST', `/api/opportunities/${o.id}/use`); await load(); } catch (err) { showError(err.message); }
+  });
+  const dismiss = el('button', { type: 'button', textContent: 'Dismiss' });
+  dismiss.addEventListener('click', async () => {
+    try { await api('POST', `/api/opportunities/${o.id}/dismiss`); await load(); } catch (err) { showError(err.message); }
+  });
+  card.append(el('div', { className: 'actions' }, use, dismiss));
+  return card;
+}
+
 function fillList(id, items, empty) {
   $(id).replaceChildren(...(items.length ? items : [el('li', { className: 'hint', textContent: empty })]));
 }
 
 async function loadToday() {
   const brandId = $('brand-switch').value;
-  const t = await api('GET', '/api/today' + (brandId ? `?brand=${encodeURIComponent(brandId)}` : ''));
+  const q = brandId ? `?brand=${encodeURIComponent(brandId)}` : '';
+  const [t, finds] = await Promise.all([api('GET', '/api/today' + q), api('GET', '/api/opportunities' + q)]);
+  fillList('today-opportunities', finds.map(opportunityCard), 'No new finds from Margot.');
   $('today-date').textContent = new Date(`${t.today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
   fillList('today-follow-ups', t.followUpsDue.map((p) => followUpCard(p, false)), 'No follow-ups due.');
   fillList('today-ready', t.readyToSend.map(pitchCard), 'Nothing approved and waiting to send.');
