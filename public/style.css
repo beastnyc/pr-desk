@@ -300,3 +300,13 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .pitch .actions .sent-on input { flex: 1; }
 .today-list .pitch { align-content: start; }
 .pitch a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.paused-banner { padding: 12px 14px; border-radius: 14px; background: #fde7ea; color: #7a2235; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .paused-banner { background: #3a2229; color: #f6c9d2; } }
+.crisis-steps { display: grid; gap: 6px; padding-left: 0; list-style: none; }
+.crisis-steps li.done label { color: var(--muted); text-decoration: line-through; }
+.crisis-start, #crisis-facts-form, #crisis-close-form, #statement-form, #tell-form { display: grid; gap: 10px; max-width: 560px; }
+.crisis-log-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.crisis-log-form input { flex: 1 1 240px; }
+.crisis-log { display: grid; gap: 8px; padding-left: 0; list-style: none; }
+.crisis-log li, .tell-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.tell-list { list-style: none; padding-left: 0; display: grid; gap: 8px; }

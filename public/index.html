@@ -26,6 +26,10 @@
     <nav class="views" aria-label="Press screens">
       <a href="#coverage" data-view="coverage">Coverage</a>
     </nav>
+    <p class="grp">If something goes wrong</p>
+    <nav class="views" aria-label="Crisis screens">
+      <a href="#crisis" data-view="crisis">Crisis room</a>
+    </nav>
   </aside>
   <main>
     <p id="error" role="alert" hidden></p>
@@ -34,6 +38,7 @@
         <h2>Today</h2>
         <span id="today-date" class="pillar"></span>
       </div>
+      <p id="today-paused" class="paused-banner" hidden></p>
       <h3 class="today-head">Opportunities from Margot</h3>
       <ul id="today-opportunities" class="today-list"></ul>
       <h3 class="today-head">Follow-ups due</h3>
@@ -153,6 +158,74 @@
           </label>
           <button type="submit" class="primary">Save coverage</button>
         </form>
+      </details>
+    </section>
+    <section id="view-crisis" data-view="crisis" hidden>
+      <h2>Crisis room</h2>
+      <p class="hint">A calm checklist for when something goes wrong in public. Nothing here posts or sends anything.</p>
+
+      <form id="crisis-start-form" class="crisis-start">
+        <label>What happened, in a few words <input name="title" autocomplete="off" required placeholder="Comment taken out of context"></label>
+        <label>Brand <select name="brandId"></select></label>
+        <button type="submit" class="primary">Start the checklist</button>
+      </form>
+
+      <div id="crisis-open" hidden>
+        <p class="paused-banner" id="crisis-title"></p>
+        <ol id="crisis-steps" class="crisis-steps"></ol>
+        <h3 class="today-head">Get the facts</h3>
+        <form id="crisis-facts-form">
+          <textarea name="facts" rows="5" placeholder="What was said or done, when, where, who saw it, what you know for sure"></textarea>
+          <button type="submit">Save facts</button>
+        </form>
+        <h3 class="today-head">Holding statements you've approved</h3>
+        <ul id="crisis-statements" class="today-list"></ul>
+        <h3 class="today-head">Tell people first</h3>
+        <ul id="crisis-tell" class="tell-list"></ul>
+        <h3 class="today-head">Respond and log</h3>
+        <form id="crisis-log-form" class="crisis-log-form">
+          <select name="kind" aria-label="Kind">
+            <option value="press-question">Press question</option>
+            <option value="response">What I said</option>
+            <option value="note">Note</option>
+          </select>
+          <input name="text" autocomplete="off" required placeholder="Who asked what, or what you said">
+          <button type="submit">Add to log</button>
+        </form>
+        <ol id="crisis-log" class="crisis-log"></ol>
+        <h3 class="today-head">Close and review</h3>
+        <form id="crisis-close-form">
+          <textarea name="review" rows="3" placeholder="What worked, what you'd do differently"></textarea>
+          <button type="submit" class="primary">Close this crisis</button>
+        </form>
+      </div>
+
+      <details id="add-statement">
+        <summary><h2>Holding statements</h2></summary>
+        <p class="hint">Write and approve these before you need them. Only approved words can be used.</p>
+        <ul id="statement-list" class="today-list"></ul>
+        <form id="statement-form">
+          <label>Title <input name="title" autocomplete="off" required placeholder="General holding line"></label>
+          <label>Brand <select name="brandId"></select></label>
+          <label>Words <textarea name="text" rows="4" required></textarea></label>
+          <button type="submit" class="primary">Save statement</button>
+        </form>
+      </details>
+
+      <details id="add-tell">
+        <summary><h2>Who hears it from you first</h2></summary>
+        <p class="hint">Family, collaborators, partners. Kept only on the Mini.</p>
+        <ul id="tell-list" class="tell-list"></ul>
+        <form id="tell-form">
+          <label>Name <input name="name" autocomplete="off" required></label>
+          <label>How <input name="how" autocomplete="off" placeholder="Call, text, in person"></label>
+          <button type="submit">Add</button>
+        </form>
+      </details>
+
+      <details>
+        <summary><h2>Past crises</h2></summary>
+        <ul id="crisis-past" class="today-list"></ul>
       </details>
     </section>
   </main>

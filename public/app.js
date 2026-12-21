@@ -229,6 +229,8 @@ async function loadToday() {
   const brandId = $('brand-switch').value;
   const q = brandId ? `?brand=${encodeURIComponent(brandId)}` : '';
   const [t, finds] = await Promise.all([api('GET', '/api/today' + q), api('GET', '/api/opportunities' + q)]);
+  $('today-paused').hidden = !t.paused;
+  if (t.paused) $('today-paused').textContent = `Crisis open: ${t.paused.title}. Follow-ups are paused, and it's a good time to pause scheduled posts in Publishing Desk too.`;
   fillList('today-opportunities', finds.map(opportunityCard), 'No new finds from Margot.');
   $('today-date').textContent = new Date(`${t.today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
   fillList('today-follow-ups', t.followUpsDue.map((p) => followUpCard(p, false)), 'No follow-ups due.');
@@ -267,6 +269,90 @@ function startCoverage(p) {
   location.hash = '#coverage';
 }
 
+let crisis = null;
+const LOG_LABEL = { opened: 'Started', 'press-question': 'Press question', response: 'What I said', note: 'Note', statement: 'Statement used', told: 'Told', closed: 'Closed' };
+const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+async function crisisCall(method, url, body) {
+  try { await api(method, url, body); await loadCrisis(); await loadToday(); } catch (err) { showError(err.message); }
+}
+
+function statementCard(s, forCrisis) {
+  const card = el('li', { className: `pitch statement ${s.status}` },
+    el('span', { className: 'kind', textContent: s.status === 'approved' ? 'Approved' : 'Draft' }),
+    el('strong', { textContent: s.title }),
+    el('p', { className: 'pitch-body', textContent: s.text }));
+  if (s.draftedBy === 'margot') card.append(el('span', { className: 'by-margot', textContent: 'Drafted by Margot' }));
+  const row = el('div', { className: 'actions' });
+  if (s.status !== 'approved') {
+    const ok = el('button', { type: 'button', className: 'primary', textContent: 'Approve these words' });
+    ok.addEventListener('click', () => crisisCall('POST', `/api/statements/${s.id}/approve`));
+    row.append(ok);
+  } else if (forCrisis) {
+    const use = el('button', { type: 'button', className: 'primary', textContent: 'Use in this crisis' });
+    use.addEventListener('click', async () => {
+      try { await navigator.clipboard?.writeText(s.text); } catch { /* copying is a bonus */ }
+      crisisCall('POST', `/api/statements/${s.id}/use`, { crisisId: crisis.id });
+    });
+    row.append(use);
+  }
+  if (!forCrisis) {
+    const edit = el('details', { className: 'edit' }, el('summary', { textContent: 'Edit words' }));
+    const words = el('textarea', { rows: 4, value: s.text, ariaLabel: 'Statement words' });
+    const save = el('button', { type: 'button', textContent: 'Save (needs approval again)' });
+    save.addEventListener('click', () => crisisCall('PATCH', `/api/statements/${s.id}`, { text: words.value }));
+    edit.append(el('form', { className: 'edit-pitch' }, words, save));
+    card.append(edit);
+  }
+  card.append(row);
+  return card;
+}
+
+function tellItem(p, forCrisis) {
+  const told = forCrisis && crisis.log.some((e) => e.kind === 'told' && e.text === p.name);
+  const li = el('li', {}, el('span', { textContent: p.how ? `${p.name} (${p.how})` : p.name }));
+  if (forCrisis) {
+    const b = el('button', { type: 'button', textContent: told ? 'Told' : 'Mark told', disabled: told });
+    b.addEventListener('click', () => crisisCall('POST', `/api/crises/${crisis.id}/log`, { kind: 'told', text: p.name }));
+    li.append(b);
+  } else {
+    const b = el('button', { type: 'button', textContent: 'Remove' });
+    b.addEventListener('click', () => crisisCall('DELETE', `/api/tell-first/${p.id}`));
+    li.append(b);
+  }
+  return li;
+}
+
+async function loadCrisis() {
+  const v = await api('GET', '/api/crisis');
+  crisis = v.open;
+  $('crisis-start-form').hidden = Boolean(crisis);
+  $('crisis-open').hidden = !crisis;
+  fillList('statement-list', v.statements.map((s) => statementCard(s, false)), 'No statements yet. Write one now, while things are calm.');
+  fillList('tell-list', v.tellFirst.map((p) => tellItem(p, false)), 'Nobody on the list yet.');
+  fillList('crisis-past', v.closed.map((c) => el('li', { className: 'pitch' },
+    el('strong', { textContent: c.title }),
+    el('span', { className: 'meta', textContent: `${when(c.openedAt)} to ${when(c.closedAt)} · ${c.log.length} log entries` }),
+    ...(c.review ? [el('p', { className: 'pitch-body', textContent: c.review })] : []))), 'None so far.');
+  if (!crisis) return;
+  $('crisis-title').textContent = `Open since ${when(crisis.openedAt)}: ${crisis.title}. PR Desk follow-ups are paused. Pause scheduled posts in Publishing Desk too.`;
+  $('crisis-steps').replaceChildren(...v.steps.map((step) => {
+    const box = el('input', { type: 'checkbox', checked: crisis.steps[step.key] });
+    box.addEventListener('change', () => crisisCall('PATCH', `/api/crises/${crisis.id}`, { steps: { [step.key]: box.checked } }));
+    return el('li', { className: crisis.steps[step.key] ? 'done' : '' }, el('label', { className: 'inline' }, box, ` ${step.label}`));
+  }));
+  // Don't wipe facts that are typed but not saved yet when something else reloads the room.
+  const facts = $('crisis-facts-form').elements.facts;
+  facts.dataset.loaded ??= '';
+  if (facts.value === facts.dataset.loaded) facts.value = crisis.facts;
+  facts.dataset.loaded = crisis.facts;
+  const approved = v.statements.filter((s) => s.status === 'approved');
+  fillList('crisis-statements', approved.map((s) => statementCard(s, true)), 'No approved statements yet. Write and approve one under Holding statements below.');
+  fillList('crisis-tell', v.tellFirst.map((p) => tellItem(p, true)), 'Nobody on your list. Add people under "Who hears it from you first" below.');
+  $('crisis-log').replaceChildren(...crisis.log.map((e) => el('li', {},
+    el('span', { className: 'meta', textContent: `${when(e.at)} · ${LOG_LABEL[e.kind] ?? e.kind}` }), el('span', { textContent: e.text }))));
+}
+
 const BRAND_STATUS = { 'in progress': 'In progress', 'launching soon': 'Launching soon', live: 'Live' };
 const options = (list, label, empty) => [
   ...(empty ? [el('option', { value: '', textContent: empty })] : []),
@@ -282,7 +368,7 @@ function renderBrands() {
   const current = $('brand-switch').value || localStorage.getItem('pr-desk-brand') || '';
   fill($('brand-switch'), brands, (b) => b.name, 'All brands');
   $('brand-switch').value = brands.some((b) => b.id === current) ? current : '';
-  for (const form of ['pitch-form', 'angle-form', 'coverage-form']) {
+  for (const form of ['pitch-form', 'angle-form', 'coverage-form', 'crisis-start-form', 'statement-form']) {
     const select = $(form).elements.brandId;
     fill(select, brands, (b) => (b.kind === 'personal' ? `${b.name} (personal)` : b.name), 'Pick a brand');
     if (!select.value && $('brand-switch').value) select.value = $('brand-switch').value;
@@ -331,6 +417,7 @@ async function load() {
     await loadBoard();
     await loadToday();
     await loadCoverage();
+    await loadCrisis();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -394,6 +481,45 @@ $('coverage-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
+$('crisis-start-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const f = new FormData(event.target);
+  await crisisCall('POST', '/api/crises', { title: f.get('title'), brandId: f.get('brandId') });
+  event.target.reset();
+});
+
+$('crisis-facts-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  crisisCall('PATCH', `/api/crises/${crisis.id}`, { facts: event.target.elements.facts.value, steps: { facts: true } });
+});
+
+$('crisis-log-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const f = new FormData(event.target);
+  await crisisCall('POST', `/api/crises/${crisis.id}/log`, { kind: f.get('kind'), text: f.get('text') });
+  event.target.elements.text.value = '';
+});
+
+$('crisis-close-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await crisisCall('POST', `/api/crises/${crisis.id}/close`, { review: event.target.elements.review.value });
+  event.target.reset();
+});
+
+$('statement-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const f = new FormData(event.target);
+  await crisisCall('POST', '/api/statements', { title: f.get('title'), brandId: f.get('brandId'), text: f.get('text') });
+  event.target.reset();
+});
+
+$('tell-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const f = new FormData(event.target);
+  await crisisCall('POST', '/api/tell-first', { name: f.get('name'), how: f.get('how') });
+  event.target.reset();
+});
+
 $('pitch-form').elements.contactId.addEventListener('change', async (event) => {
   const id = event.target.value;
   $('pitch-warnings').replaceChildren();
@@ -434,7 +560,7 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage'];
+const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'crisis'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';
