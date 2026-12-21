@@ -94,3 +94,10 @@ test('reloading the Crisis room keeps facts you are still typing', () => {
   assert.match(src, /if \(facts\.value === facts\.dataset\.loaded\) facts\.value = crisis\.facts;/);
   assert.match(src, /facts\.dataset\.loaded = crisis\.facts;/);
 });
+
+test('the deck offers only live brands, builds slides from /api/deck, and prints with the browser', () => {
+  assert.equal(count(/^async function loadDeck\(/gm), 1);
+  assert.match(src, /brands\.filter\(\(b\) => b\.status === 'live'\)/);
+  assert.match(src, /api\('GET', `\/api\/deck\?/);
+  assert.match(src, /\$\('deck-print'\)\.addEventListener\('click', \(\) => window\.print\(\)\);/);
+});
