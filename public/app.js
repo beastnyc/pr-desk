@@ -73,10 +73,22 @@ function pitchCard(p) {
     el('strong', { textContent: p.subject || '(no subject yet)' }),
     el('span', { className: 'meta', textContent: who + (p.angle ? ` · ${p.angle}` : '') }),
   );
+  if (p.draftedBy === 'margot') {
+    card.append(el('span', { className: 'by-margot', textContent: 'Drafted by Margot' }));
+    if (p.margotNote) card.append(el('span', { className: 'meta', textContent: p.margotNote }));
+  }
+  if (p.status === 'ready') card.append(el('span', { className: 'st', textContent: `Approved ${p.approvedAt?.slice(0, 10) ?? ''}`.trim() }));
   if (p.sentAt) card.append(el('span', { className: 'meta', textContent: `Sent ${p.sentAt.slice(0, 10)}` }));
   if (p.body) card.append(el('details', {}, el('summary', { textContent: 'Read pitch' }), el('p', { className: 'pitch-body', textContent: p.body })));
   const row = el('div', { className: 'actions' });
-  if (p.mailto && ['draft', 'ready'].includes(p.status)) row.append(el('a', { className: 'button', href: p.mailto, textContent: 'Open in Mail' }));
+  if (p.status === 'draft') {
+    const approve = el('button', { type: 'button', className: 'primary', textContent: 'Approve this text' });
+    approve.addEventListener('click', async () => {
+      try { await api('POST', `/api/pitches/${p.id}/approve`); await load(); } catch (err) { showError(err.message); }
+    });
+    row.append(approve);
+  }
+  if (p.mailto && p.status === 'ready') row.append(el('a', { className: 'button', href: p.mailto, textContent: 'Open in Mail' }));
   for (const [to, label] of ACTIONS[p.status] ?? []) {
     const b = el('button', { type: 'button', textContent: label });
     if (to === 'sent' && p.status === 'ready') {
