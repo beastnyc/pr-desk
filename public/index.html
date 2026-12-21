@@ -3,13 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fff7f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1a22" media="(prefers-color-scheme: dark)">
   <title>PR Desk</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main>
+  <header>
     <h1>PR Desk</h1>
-    <p>Pitches, contacts and follow-ups are coming in the next slices.</p>
+  </header>
+  <main>
+    <section id="contacts">
+      <h2>Contacts</h2>
+      <p class="hint">Journalists, hosts and editors you might pitch. Kept only on the Mini.</p>
+      <ul id="contact-list"></ul>
+      <details id="add-contact">
+        <summary><h2>Add a contact</h2></summary>
+        <form id="contact-form">
+          <label>Name <input name="name" autocomplete="off" required></label>
+          <label>Outlet <input name="outlet" autocomplete="off" placeholder="Publication, podcast or event"></label>
+          <label>Role
+            <select name="role">
+              <option value="journalist">Journalist</option>
+              <option value="podcast host">Podcast host</option>
+              <option value="editor">Editor</option>
+              <option value="newsletter">Newsletter</option>
+              <option value="event">Event</option>
+            </select>
+          </label>
+          <label>Email <input name="email" type="email" autocomplete="off"></label>
+          <label>Beats <input name="beats" autocomplete="off" placeholder="Topics they cover, separated by commas"></label>
+          <label>Links <input name="links" autocomplete="off" placeholder="Profile or recent pieces, separated by commas"></label>
+          <label>Notes <textarea name="notes" rows="3"></textarea></label>
+          <label class="inline"><input type="checkbox" name="doNotContact"> Do not contact</label>
+          <button type="submit" class="primary">Save contact</button>
+        </form>
+      </details>
+    </section>
+    <p id="error" role="alert" hidden></p>
   </main>
+  <script src="/app.js" type="module"></script>
 </body>
 </html>

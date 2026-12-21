@@ -37,3 +37,57 @@ test('unknown paths return 404', async () => {
     assert.equal((await fetch(`${base}/api/nope`)).status, 404);
   });
 });
+
+async function call(base, method, url, body) {
+  const res = await fetch(`${base}${url}`, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+test('contacts API: add, list, edit, warnings, errors', async () => {
+  await withServer(async (base) => {
+    const added = await call(base, 'POST', '/api/contacts', { name: 'Ana', role: 'journalist', outlet: 'The Cut' });
+    assert.equal(added.status, 201);
+    const id = added.body.id;
+    assert.ok(id);
+
+    const list = await call(base, 'GET', '/api/contacts');
+    assert.equal(list.status, 200);
+    assert.deepEqual(list.body.map((c) => c.name), ['Ana']);
+
+    const edited = await call(base, 'PATCH', `/api/contacts/${id}`, { doNotContact: true });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.body.doNotContact, true);
+
+    const warnings = await call(base, 'GET', `/api/contacts/${id}/warnings`);
+    assert.deepEqual(warnings.body.map((w) => w.code), ['do-not-contact']);
+
+    assert.equal((await call(base, 'POST', '/api/contacts', { role: 'editor' })).status, 400);
+    assert.equal((await call(base, 'PATCH', '/api/contacts/nope', { name: 'x' })).status, 404);
+
+    const health = await call(base, 'GET', '/health');
+    assert.equal(health.body.counts.contacts, 1);
+  });
+});
+
+test('contacts are listed by name', async () => {
+  await withServer(async (base) => {
+    for (const name of ['zoe', 'Ana', 'Mo']) await call(base, 'POST', '/api/contacts', { name, role: 'editor' });
+    const list = await call(base, 'GET', '/api/contacts');
+    assert.deepEqual(list.body.map((c) => c.name), ['Ana', 'Mo', 'zoe']);
+  });
+});
+
+test('home page has a Contacts screen', async () => {
+  await withServer(async (base) => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /id="contacts"/);
+    assert.match(html, /id="contact-form"/);
+    const js = await fetch(`${base}/app.js`);
+    assert.equal(js.status, 200);
+    assert.match(js.headers.get('content-type'), /javascript/);
+  });
+});

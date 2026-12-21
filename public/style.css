@@ -148,3 +148,11 @@ details .cut, details .site, details .idea { background: var(--bg); }
 .cut summary { display: block; position: relative; padding: 0 22px 0 0; }
 .cut summary::after { position: absolute; right: 0; top: 0; }
 .cut summary .status { float: none; margin-left: 8px; vertical-align: 2px; }
+
+/* PR Desk: contacts */
+#contact-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.contact { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
+.contact .kind { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.contact.dnc { opacity: .75; }
+details#add-contact { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.contact a { color: var(--ink); text-decoration-color: var(--mochi-strong); text-underline-offset: 3px; }
