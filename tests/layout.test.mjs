@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'board', 'work', 'coverage', 'deck', 'contacts', 'crisis', 'margot']);
+  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'board', 'work', 'coverage', 'deck', 'contacts', 'mentions', 'crisis', 'margot']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -59,7 +59,7 @@ test('Media and visibility holds Coverage, with its form and list', () => {
 });
 
 test('the Crisis room sits under Reputation with its parts', () => {
-  assert.match(html, /<p class="grp">Reputation<\/p>\s*<nav class="views" aria-label="Reputation">\s*<a href="#crisis" data-view="crisis">Crisis room<\/a>/);
+  assert.match(html, /<p class="grp">Reputation<\/p>\s*<nav class="views" aria-label="Reputation">\s*<a href="#mentions" data-view="mentions">Mentions<\/a>\s*<a href="#crisis" data-view="crisis">Crisis room<\/a>/);
   for (const id of ['crisis-start-form', 'crisis-open', 'crisis-steps', 'crisis-facts-form', 'crisis-log-form', 'crisis-log', 'crisis-close-form',
     'statement-form', 'statement-list', 'tell-form', 'tell-list', 'crisis-past', 'today-paused']) assert.match(html, new RegExp(`id="${id}"`), id);
 });
@@ -117,4 +117,13 @@ test('People and partners has a filter per type and a role picker that matches t
   assert.match(view, /<div id="contact-filters"[^>]*><\/div>\s*<ul id="contact-list">/);
   const roles = [...view.matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
   assert.deepEqual(roles, ROLES);
+});
+
+test('Mentions sits under Reputation, before the Crisis room, with its list, check, watch list and form', () => {
+  assert.match(html, /<nav class="views" aria-label="Reputation">\s*<a href="#mentions" data-view="mentions">Mentions<\/a>\s*<a href="#crisis" data-view="crisis">Crisis room<\/a>/);
+  const view = html.slice(html.indexOf('<section id="view-mentions"'), html.indexOf('</section>', html.indexOf('<section id="view-mentions"')));
+  assert.match(view, /<div id="reputation-check"/);
+  assert.match(view, /<ul id="mention-list"/);
+  assert.match(view, /<form id="watch-form"[\s\S]*name="names"/);
+  assert.match(view, /<form id="mention-form"[\s\S]*name="url" type="url"[\s\S]*name="title"[\s\S]*name="sentiment"[\s\S]*name="on" type="date"/);
 });

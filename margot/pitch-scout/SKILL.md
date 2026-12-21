@@ -79,7 +79,18 @@ Mail mailbox that PR request digests are filed into).
    and `ideas` as in step 6. Save `[{ "id", "requirements", "ideas" }, ...]` to
    `/tmp/pitch-scout-notes.json` and run `node ~/Projects/pr-desk/scout/scout.mjs note
    /tmp/pitch-scout-notes.json`.
-9. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
+9. Mentions: run `node ~/Projects/pr-desk/scout/scout.mjs mentions`. It prints one search per name
+   Bianca put on her watch list in PR Desk (none = skip this step). Run each with your web search
+   tool. Keep only pages that actually mention her or her brand by that name, published recently,
+   that are not her own site or her own posts. For each, write `{ "url": the https page, "title":
+   what it is in a few words, "outlet": the site or account, "sentiment": "positive" | "neutral" |
+   "negative", "brandId": from the context if it's about one brand, "on": "YYYY-MM-DD" if the page
+   shows its date, "note": one line on what it says }`. Judge sentiment plainly from the page; when
+   unsure, use `neutral`. Save up to 5 to `/tmp/pitch-scout-mentions.json` and run
+   `node ~/Projects/pr-desk/scout/scout.mjs post-mentions /tmp/pitch-scout-mentions.json`.
+   `duplicate` and `over limit` are fine. Never reply to, comment on, report or share a mention,
+   and never open the Crisis room: a negative mention is Bianca's call.
+10. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
 
 ## Rules
 
@@ -87,6 +98,7 @@ Mail mailbox that PR request digests are filed into).
 - Never contact anyone. PR Desk refuses finds for people marked do not contact.
 - Never approve anything. PR Desk refuses Margot's key on approval and on Use or Dismiss.
 - Don't text Bianca about the run unless she asks for it.
+- Mentions: search only the names on Bianca's watch list, never her research terms.
 - Terms Studio is Bianca's private research. Its terms may shape ideas inside PR Desk, but they never
   go into web searches, posts, or anything public. A pitch that uses one still needs her approval of
   the exact text, like every pitch.

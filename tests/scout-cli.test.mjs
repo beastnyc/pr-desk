@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createServer } from '../server.js';
 import { createStore } from '../store.js';
 import { webQueries } from '../scout/web.mjs';
-import { context, noteFinds, openFinds, postFinds, readState, writeState } from '../scout/scout.mjs';
+import { context, mentionSearches, noteFinds, openFinds, postFinds, postMentions, readState, writeState } from '../scout/scout.mjs';
 
 async function withDesk(fn) {
   const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-scout-')) });
@@ -78,4 +78,16 @@ test('context carries your research terms for ideas, and web searches never incl
     assert.deepEqual(ctx.terms, [{ name: 'Cascade Synthesis', kind: 'concept', about: 'Insights chain. More text.', aiDrafted: true }]);
     assert.ok(!JSON.stringify(webQueries(ctx)).includes('Cascade'), 'research terms stay out of web searches');
   } finally { await new Promise((r) => server.close(r)); }
+});
+
+test('mention searches come only from the names Bianca approved, and posted mentions report each result', async () => {
+  await withDesk(async (base) => {
+    assert.deepEqual(await mentionSearches({ deskUrl: base }), []);
+    await fetch(base + '/api/mentions/watch', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ names: ['Bianca East'] }) });
+    const q = await mentionSearches({ deskUrl: base });
+    assert.deepEqual(q.map((x) => x.name), ['Bianca East']);
+    const m = (n, extra = {}) => ({ url: `https://example.com/${n}`, title: `Mention ${n}`, sentiment: 'neutral', ...extra });
+    const report = await postMentions({ deskUrl: base, key: 'k', mentions: [m(1), m(1), m(2, { url: 'http://x.com' })] });
+    assert.deepEqual(report.map((r) => r.result), ['added', 'duplicate', 'refused: A mention needs its https link']);
+  });
 });

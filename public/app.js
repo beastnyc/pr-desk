@@ -506,6 +506,7 @@ async function load() {
     await loadOverview();
     await loadStrategy();
     await loadWork();
+    await loadMentions();
     renderAngles();
     contactFilters();
   } catch (err) { showError(err.message); }
@@ -531,7 +532,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -880,7 +881,97 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
-const VIEWS = ['overview', 'today', 'strategy', 'work', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
+const FEEL = { positive: 'Positive', neutral: 'Neutral', negative: 'Negative' };
+
+function mentionCard(m) {
+  const brand = brands.find((b) => b.id === m.brandId);
+  const card = el('li', { className: `pitch mention ${m.sentiment}` },
+    el('span', { className: 'kind', textContent: [FEEL[m.sentiment], m.outlet, brand?.name, shortDay(m.on)].filter(Boolean).join(' · ') }),
+    el('strong', {}, safeLink(m.url, m.title)));
+  if (m.filedBy === 'margot') card.append(el('span', { className: 'by-margot', textContent: m.status === 'new' ? 'Found by Margot · new' : 'Found by Margot' }));
+  if (m.note) card.append(el('p', { className: 'meta', textContent: m.note }));
+  const feel = el('select', { ariaLabel: 'How it read' }, ...Object.entries(FEEL).map(([v, label]) => el('option', { value: v, textContent: label, selected: v === m.sentiment })));
+  feel.addEventListener('change', async () => {
+    try { await api('PATCH', `/api/mentions/${m.id}`, { sentiment: feel.value, status: 'seen' }); await loadMentions(); await loadOverview(); } catch (err) { showError(err.message); }
+  });
+  const actions = el('div', { className: 'actions' }, el('label', { className: 'meta' }, 'How it read ', feel));
+  if (m.status === 'new') {
+    const seen = el('button', { type: 'button', textContent: 'Seen' });
+    seen.addEventListener('click', async () => {
+      try { await api('PATCH', `/api/mentions/${m.id}`, { status: 'seen' }); await loadMentions(); await loadOverview(); } catch (err) { showError(err.message); }
+    });
+    actions.append(seen);
+  }
+  if (m.sentiment === 'negative') {
+    // Offers the Crisis room with the name filled in; you still decide whether to start it.
+    const crisis = el('button', { type: 'button', textContent: 'Open the Crisis room' });
+    crisis.addEventListener('click', () => {
+      const start = $('crisis-start-form').elements;
+      if (!start.title.value) start.title.value = m.title;
+      if (m.brandId) start.brandId.value = m.brandId;
+      location.hash = '#crisis';
+    });
+    actions.append(crisis);
+  }
+  card.append(actions);
+  return card;
+}
+
+async function loadMentions() {
+  const brandId = $('brand-switch').value;
+  const [{ mentions, reputation: r }, watch] = await Promise.all([
+    api('GET', `/api/mentions${brandId ? `?brand=${encodeURIComponent(brandId)}` : ''}`), api('GET', '/api/mentions/watch')]);
+  const counts = `${r.counts.positive} positive · ${r.counts.neutral} neutral · ${r.counts.negative} negative`;
+  const form = el('form', { id: 'check-form' },
+    el('label', {}, `How do things stand this quarter? `, el('textarea', { name: 'notes', rows: 2 })),
+    el('button', { type: 'submit', textContent: 'Save the check' }));
+  $('reputation-check').replaceChildren(
+    el('h2', { textContent: `Reputation check, ${r.quarter}` }),
+    el('p', { textContent: `This quarter: ${counts}` }),
+    el('p', { className: r.checkDue ? 'warn' : 'meta', textContent: r.checkDue ? 'Your quarterly check is due.' : `Checked ${shortDay(r.lastCheck.at.slice(0, 10))}${r.lastCheck.notes ? `: ${r.lastCheck.notes}` : ''}` }),
+    ...(r.checkDue ? [form] : []));
+  $('mention-list').replaceChildren(...(mentions.length ? mentions.map(mentionCard) : [el('li', { className: 'hint', textContent: 'No mentions logged yet.' })]));
+  const f = $('mention-form').elements;
+  const keep = f.brandId.value || brandId;
+  f.brandId.replaceChildren(el('option', { value: '', textContent: 'No brand' }), ...brands.map((b) => el('option', { value: b.id, textContent: b.name })));
+  f.brandId.value = keep;
+  const names = $('watch-form').elements.names;
+  if (document.activeElement !== names) names.value = watch.names.join('\n');
+}
+
+$('mention-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const f = new FormData(form);
+  try {
+    await api('POST', '/api/mentions', { url: f.get('url'), title: f.get('title'), outlet: f.get('outlet'), sentiment: f.get('sentiment'), brandId: f.get('brandId'), on: f.get('on') || undefined, note: f.get('note') });
+    form.reset();
+    $('add-mention').open = false;
+    await loadMentions();
+    await loadOverview();
+  } catch (err) { showError(err.message); }
+});
+
+$('watch-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    await api('PUT', '/api/mentions/watch', { names: new FormData(event.target).get('names').split('\n') });
+    await loadMentions();
+  } catch (err) { showError(err.message); }
+});
+
+// The check form is redrawn with the card, so its submit is caught here once.
+$('reputation-check').addEventListener('submit', async (event) => {
+  if (event.target.id !== 'check-form') return;
+  event.preventDefault();
+  try {
+    await api('POST', '/api/mentions/check', { notes: new FormData(event.target).get('notes') });
+    await loadMentions();
+    await loadOverview();
+  } catch (err) { showError(err.message); }
+});
+
+const VIEWS = ['overview', 'today', 'strategy', 'work', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

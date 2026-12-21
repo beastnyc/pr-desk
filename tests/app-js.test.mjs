@@ -8,7 +8,7 @@ const count = (re) => (src.match(re) ?? []).length;
 // Guards against a handler being wired up inside another handler, which made every
 // later save run twice (found 2026-12-21: adding a contact re-registered the pitch form).
 test('each form and control is wired up exactly once, at the top level', () => {
-  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form']) {
+  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form', 'mention-form', 'watch-form', 'check-form']) {
     const re = new RegExp(`^\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'gm');
     const all = new RegExp(`\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'g');
     assert.equal(count(all), count(re), `${id}: a listener is registered somewhere other than the top level`);
@@ -166,4 +166,15 @@ test('people filters are chips by group, and every role has a label', async () =
   for (const label of ['Press', 'Creators', 'Community', 'Public affairs', 'Team']) assert.match(labels, new RegExp(`'${label}'`), label);
   assert.match(filters, /CONTACT_GROUP_LABEL/);
   assert.doesNotMatch(filters, /innerHTML/);
+});
+
+test('a mention card links only https, labels Margot, and a negative one offers the Crisis room without opening it', () => {
+  const card = src.slice(src.indexOf('function mentionCard('), src.indexOf('async function loadMentions('));
+  assert.match(card, /safeLink\(m\.url/);
+  assert.match(card, /Found by Margot/);
+  assert.match(card, /m\.sentiment === 'negative'/);
+  assert.match(card, /Open the Crisis room/);
+  assert.match(card, /location\.hash = '#crisis'/);
+  assert.doesNotMatch(card, /api\('POST', '\/api\/crisis/);
+  assert.doesNotMatch(card, /innerHTML/);
 });

@@ -38,6 +38,7 @@
     </nav>
     <p class="grp">Reputation</p>
     <nav class="views" aria-label="Reputation">
+      <a href="#mentions" data-view="mentions">Mentions</a>
       <a href="#crisis" data-view="crisis">Crisis room</a>
     </nav>
     <p class="grp">Margot</p>
@@ -81,6 +82,40 @@
         <p class="meta" id="strategy-saved"></p>
         <button type="submit" class="primary">Save strategy</button>
       </form>
+    </section>
+
+    <section id="view-mentions" data-view="mentions" hidden>
+      <h1>Mentions</h1>
+      <p class="hint">Where you or your brands were mentioned, and how it read. Margot can file ones she finds for the names you list below; she never replies to them. A negative mention offers the Crisis room, but nothing opens it except you.</p>
+      <div id="reputation-check" class="card"></div>
+      <ul id="mention-list" class="work-list"></ul>
+      <details id="add-mention">
+        <summary><h2>Log a mention</h2></summary>
+        <form id="mention-form">
+          <label>Link <input name="url" type="url" required placeholder="https://"></label>
+          <label>What it is <input name="title" autocomplete="off" required placeholder="Quoted in a newsletter roundup"></label>
+          <label>Where <input name="outlet" autocomplete="off" placeholder="Outlet, forum or account"></label>
+          <label>How it read
+            <select name="sentiment">
+              <option value="positive">Positive</option>
+              <option value="neutral" selected>Neutral</option>
+              <option value="negative">Negative</option>
+            </select>
+          </label>
+          <label>Brand <select name="brandId"><option value="">No brand</option></select></label>
+          <label>Day <input name="on" type="date"></label>
+          <label>Note <textarea name="note" rows="2"></textarea></label>
+          <button type="submit" class="primary">Log mention</button>
+        </form>
+      </details>
+      <details id="watch">
+        <summary><h2>Names Margot looks for</h2></summary>
+        <form id="watch-form">
+          <label>One name per line, up to 10 <textarea name="names" rows="3" placeholder="Bianca East&#10;biancaeast.com"></textarea></label>
+          <p class="meta">With no names here, Margot doesn't search for mentions. These are public names only; your research terms are never searched.</p>
+          <button type="submit">Save names</button>
+        </form>
+      </details>
     </section>
 
     <section id="view-work" data-view="work" hidden>
