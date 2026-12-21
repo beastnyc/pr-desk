@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['overview', 'today', 'angles', 'terms', 'board', 'coverage', 'deck', 'contacts', 'crisis', 'margot']);
+  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'board', 'coverage', 'deck', 'contacts', 'crisis', 'margot']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -93,4 +93,10 @@ test('the sidebar is grouped like the 15-component plan', () => {
   const groups = [...html.matchAll(/<p class="grp">([^<]+)<\/p>/g)].map((m) => m[1]);
   assert.deepEqual(groups, ['Strategy', 'Media and visibility', 'Relationships', 'Reputation', 'Margot']);
   assert.match(html, /<section id="view-overview" data-view="overview"[\s\S]*<ul id="overview-list"/);
+});
+
+test('Strategy and positioning has its form', () => {
+  assert.match(html, /<nav class="views" aria-label="Strategy">\s*<a href="#strategy" data-view="strategy">Strategy and positioning<\/a>/);
+  const view = html.slice(html.indexOf('<section id="view-strategy"'));
+  for (const name of ['positioning', 'differentiators', 'objectives', 'audiences', 'coreMessage', 'proofPoints', 'say', 'avoid']) assert.match(view, new RegExp(`name="${name}"`), name);
 });

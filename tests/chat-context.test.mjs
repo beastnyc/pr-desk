@@ -74,3 +74,14 @@ test('Margot sees your research terms in chat, marked unpublished, without the d
   assert.match(ctx, /Infinite-tabs paralysis/);
   assert.doesNotMatch(chatContext(data(), { brandId: 'b1', today: '2026-12-21' }), /research terms/);
 });
+
+test('with a brand picked, Margot also sees its strategy page', () => {
+  const d = data();
+  d.strategies = { b1: { positioning: 'The brave amateur.', coreMessage: 'One lane is optional.', audiences: [{ name: 'Generalists', wants: 'permission' }], say: ['field notes'], avoid: ['hustle'], objectives: [{ text: '3 podcasts', by: '2027-06-30' }] } };
+  const ctx = chatContext(d, { brandId: 'b1', today: '2026-12-21' });
+  assert.match(ctx, /Positioning: The brave amateur\./);
+  assert.match(ctx, /Core message: One lane is optional\./);
+  assert.match(ctx, /Audiences: Generalists \(permission\)/);
+  assert.match(ctx, /Objectives: 3 podcasts \(by 2027-06-30\)/);
+  assert.match(ctx, /Words to use: field notes · Words to avoid: hustle/);
+});

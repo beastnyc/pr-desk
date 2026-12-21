@@ -32,7 +32,7 @@ test('live parts show real counts from the desk', () => {
   const by = Object.fromEntries(overviewOf(data(), { today: '2026-12-21', termsCount: 99 }).map((c) => [c.key, c]));
   assert.equal(by.media.summary, '2 contacts · 1 pitch out · 1 follow-up due');
   assert.equal(by.publicity.summary, '1 open find from Margot · 1 booked');
-  assert.equal(by.positioning.summary, '2 brands · 3 angles');
+  assert.equal(by.positioning.summary, '2 brands · 3 angles · positioning 0 of 2');
   assert.equal(by.crisis.summary, 'No crisis open · 1 approved statement ready');
   assert.equal(by.thought.summary, '99 research terms to build on');
   assert.equal(by.measure.summary, '1 piece of coverage · 1 of 2 pitches out got a yes');
@@ -42,7 +42,7 @@ test('live parts show real counts from the desk', () => {
 test('a picked brand narrows the counts', () => {
   const by = Object.fromEntries(overviewOf(data(), { today: '2026-12-21', brandId: 'b2', termsCount: 0 }).map((c) => [c.key, c]));
   assert.equal(by.media.summary, '2 contacts · 0 pitches out · 0 follow-ups due');
-  assert.equal(by.positioning.summary, '1 brand · 1 angle');
+  assert.equal(by.positioning.summary, '1 brand · 1 angle · positioning not set');
 });
 
 test('an open crisis shows on the crisis card', () => {
@@ -51,4 +51,18 @@ test('an open crisis shows on the crisis card', () => {
   const crisis = overviewOf(d, { today: '2026-12-21' }).find((c) => c.key === 'crisis');
   assert.equal(crisis.summary, 'Open now: Bad review');
   assert.equal(crisis.alert, true);
+});
+
+test('strategy is live: it shows what is written, or says it is not written yet', async () => {
+  const d = data();
+  let by = Object.fromEntries(overviewOf(d, { today: '2026-12-21', brandId: 'b1' }).map((c) => [c.key, c]));
+  assert.equal(by.strategy.state, 'live');
+  assert.equal(by.strategy.view, 'strategy');
+  assert.equal(by.strategy.summary, 'Not written yet');
+  d.strategies = { b1: { objectives: [{ text: 'x' }, { text: 'y' }], audiences: [{ name: 'a' }], coreMessage: 'm', positioning: 'p', differentiators: ['d'] } };
+  by = Object.fromEntries(overviewOf(d, { today: '2026-12-21', brandId: 'b1' }).map((c) => [c.key, c]));
+  assert.equal(by.strategy.summary, '2 objectives · 1 audience · core message set');
+  assert.equal(by.positioning.summary, '1 brand · 2 angles · positioning set');
+  by = Object.fromEntries(overviewOf(d, { today: '2026-12-21' }).map((c) => [c.key, c]));
+  assert.equal(by.strategy.summary, '1 of 2 brands has a strategy');
 });

@@ -20,6 +20,7 @@ import { createChat } from './chat.js';
 import { chatContext, pitchFromChat } from './chat-context.js';
 import { createTerms } from './terms.js';
 import { overviewOf } from './overview.js';
+import { saveStrategy, strategyOf } from './strategy.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
@@ -234,6 +235,14 @@ export function createServer({
       const today = now().toLocaleDateString('en-CA');
       const termsCount = (await terms.list()).terms.length;
       return send(res, 200, overviewOf(await store.load(), { today, brandId: searchParams.get('brand') || undefined, termsCount }));
+    }
+    const strat = pathname.match(/^\/api\/strategy\/([\w-]+)$/);
+    if (strat && req.method === 'GET') return send(res, 200, strategyOf(await store.load(), strat[1]));
+    if (strat && req.method === 'PUT') {
+      // The strategy is yours: Margot suggests in chat, she doesn't write it.
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change your strategy');
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => saveStrategy(data, strat[1], body, { now })));
     }
     if (pathname === '/api/terms' && req.method === 'GET') return send(res, 200, await terms.list());
     if (pathname === '/api/chat') {

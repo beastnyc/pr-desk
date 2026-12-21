@@ -486,6 +486,7 @@ async function load() {
     await loadChat();
     await loadTerms();
     await loadOverview();
+    await loadStrategy();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -513,7 +514,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -632,6 +633,49 @@ $('angle-form').addEventListener('submit', async (event) => {
     });
     form.reset();
     await load();
+  } catch (err) { showError(err.message); }
+});
+
+const perLine = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
+const pairs = (v, a, b) => perLine(v).map((line) => { const [x, ...rest] = line.split('|'); return { [a]: x.trim(), [b]: rest.join('|').trim() }; });
+
+async function loadStrategy() {
+  const brandId = $('brand-switch').value;
+  const form = $('strategy-form');
+  $('strategy-pick').hidden = Boolean(brandId);
+  form.hidden = !brandId;
+  if (!brandId) return;
+  const s = await api('GET', `/api/strategy/${encodeURIComponent(brandId)}`);
+  const f = form.elements;
+  f.positioning.value = s.positioning;
+  f.differentiators.value = s.differentiators.join('\n');
+  f.objectives.value = s.objectives.map((o) => (o.by ? `${o.text} | ${o.by}` : o.text)).join('\n');
+  f.audiences.value = s.audiences.map((x) => (x.wants ? `${x.name} | ${x.wants}` : x.name)).join('\n');
+  f.coreMessage.value = s.coreMessage;
+  f.proofPoints.value = s.proofPoints.join('\n');
+  f.say.value = s.say.join(', ');
+  f.avoid.value = s.avoid.join(', ');
+  $('strategy-saved').textContent = s.updatedAt ? `Saved ${new Date(s.updatedAt).toLocaleString()}` : 'Not saved yet';
+}
+
+$('strategy-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const brandId = $('brand-switch').value;
+  if (!brandId) return;
+  const f = event.target.elements;
+  try {
+    await api('PUT', `/api/strategy/${encodeURIComponent(brandId)}`, {
+      positioning: f.positioning.value,
+      differentiators: perLine(f.differentiators.value),
+      objectives: pairs(f.objectives.value, 'text', 'by'),
+      audiences: pairs(f.audiences.value, 'name', 'wants'),
+      coreMessage: f.coreMessage.value,
+      proofPoints: perLine(f.proofPoints.value),
+      say: split(f.say.value),
+      avoid: split(f.avoid.value),
+    });
+    await loadStrategy();
+    await loadOverview();
   } catch (err) { showError(err.message); }
 });
 
@@ -761,7 +805,7 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
-const VIEWS = ['overview', 'today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
+const VIEWS = ['overview', 'today', 'strategy', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

@@ -1,7 +1,7 @@
 // The 15 parts of PR, each with a one-line status from what PR Desk holds.
 // Parts not built yet say what's coming, so the Overview is honest about gaps.
 export const COMPONENTS = [
-  { n: 1, key: 'strategy', name: 'Strategic communications', coming: 'a strategy page per brand: objectives, audiences, messages' },
+  { n: 1, key: 'strategy', name: 'Strategic communications', view: 'strategy' },
   { n: 2, key: 'positioning', name: 'Brand positioning', view: 'angles' },
   { n: 3, key: 'media', name: 'Media relations', view: 'board' },
   { n: 4, key: 'publicity', name: 'Publicity', view: 'today' },
@@ -34,8 +34,18 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
   const coverage = mine(data.coverage);
   const ready = (data.statements ?? []).filter((s) => s.approvedFingerprint).length;
 
+  const strategies = data.strategies ?? {};
+  const written = (b) => { const x = strategies[b.id]; return x && (x.objectives?.length || x.audiences?.length || x.coreMessage || x.positioning); };
+  const one = brandId ? strategies[brandId] : null;
+  const strategy = brandId
+    ? (one && written({ id: brandId })
+      ? [count(one.objectives?.length ?? 0, 'objective'), count(one.audiences?.length ?? 0, 'audience'), one.coreMessage ? 'core message set' : 'no core message yet'].join(' · ')
+      : 'Not written yet')
+    : `${brands.filter(written).length} of ${count(brands.length, 'brand')} ${brands.filter(written).length === 1 ? 'has' : 'have'} a strategy`;
+  const positioned = brands.filter((b) => strategies[b.id]?.positioning).length;
   const live = {
-    positioning: `${count(brands.length, 'brand')} · ${count(mine(data.angles).length, 'angle')}`,
+    strategy,
+    positioning: `${count(brands.length, 'brand')} · ${count(mine(data.angles).length, 'angle')} · ${brandId ? (positioned ? 'positioning set' : 'positioning not set') : `positioning ${positioned} of ${brands.length}`}`,
     media: `${count((data.contacts ?? []).length, 'contact')} · ${count(out.length, 'pitch out', 'pitches out')} · ${count(due.length, 'follow-up due', 'follow-ups due')}`,
     publicity: `${count(finds.length, 'open find from Margot', 'open finds from Margot')} · ${booked.length} booked`,
     thought: `${count(termsCount, 'research term')} to build on`,
