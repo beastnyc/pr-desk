@@ -37,3 +37,10 @@ test('draft cards offer Approve, and Margot drafts are labelled', () => {
   assert.match(src, /\/approve`/);
   assert.match(src, /Drafted by Margot/);
 });
+
+test('idea, draft and ready cards have an Edit text form that saves with PATCH', () => {
+  assert.match(src, /const EDITABLE_STATUSES = \['idea', 'draft', 'ready'\];/);
+  assert.match(src, /textContent: 'Edit text'/);
+  assert.match(src, /api\('PATCH', `\/api\/pitches\/\$\{p\.id\}`, \{ subject: [^,]+, body: [^}]+\}\)/);
+  assert.match(src, /Saving changes moves it back to Draft/);
+});

@@ -289,3 +289,6 @@ details#new-pitch, details#angles { margin-top: 16px; border: 1px solid var(--li
 .angle-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
 details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 @media (max-width: 760px) { .brandpick { margin-bottom: 8px; } }
+.pitch details.edit form{display:grid;gap:8px;margin-top:8px}
+.pitch details.edit label{display:grid;gap:4px;font-size:13px}
+.pitch details.edit textarea{font:inherit;resize:vertical}
