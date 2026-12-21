@@ -24,6 +24,7 @@
       <a href="#strategy" data-view="strategy">Strategy and positioning</a>
       <a href="#angles" data-view="angles">Brands and angles</a>
       <a href="#terms" data-view="terms">Your terms</a>
+      <a href="#stories" data-view="stories">Story bank</a>
     </nav>
     <p class="grp">Media and visibility</p>
     <nav class="views" aria-label="Media and visibility">
@@ -82,6 +83,23 @@
         <p class="meta" id="strategy-saved"></p>
         <button type="submit" class="primary">Save strategy</button>
       </form>
+    </section>
+
+    <section id="view-stories" data-view="stories" hidden>
+      <h1>Story bank</h1>
+      <p class="hint">Your own stories and anecdotes, in your words, for pitches, interviews and the deck. A story goes in a brand's deck only when you tick it. To turn one into a social post, take it to <a id="publishing-desk-link" href="#" target="_blank" rel="noopener">Publishing Desk</a>; nothing posts from here.</p>
+      <ul id="story-list" class="work-list"></ul>
+      <details id="add-story">
+        <summary><h2>Add a story</h2></summary>
+        <form id="story-form">
+          <label>Title <input name="title" autocomplete="off" required placeholder="The tea cookie years"></label>
+          <label>The story <textarea name="story" rows="6" required></textarea></label>
+          <label>Brand <select name="brandId"><option value="">No brand</option></select></label>
+          <label>Angle <select name="angleId"><option value="">No angle</option></select></label>
+          <label>Your terms it uses <input name="terms" autocomplete="off" placeholder="Up to 3, separated by commas"></label>
+          <button type="submit" class="primary">Save story</button>
+        </form>
+      </details>
     </section>
 
     <section id="view-mentions" data-view="mentions" hidden>

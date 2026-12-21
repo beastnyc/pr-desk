@@ -109,3 +109,16 @@ test('reputation is live once mentions exist: this quarter by sentiment, and whe
   assert.equal(rep.summary, '2 mentions this quarter · 1 negative · 1 new from Margot · checked this quarter');
   assert.equal(rep.alert, false);
 });
+
+test('content and storytelling is live: stories banked and how many are in the deck', () => {
+  const d = data();
+  let c = overviewOf(d, { today: '2026-12-21' }).find((x) => x.key === 'content');
+  assert.equal(c.state, 'live');
+  assert.equal(c.view, 'stories');
+  assert.equal(c.summary, 'No stories banked yet');
+  d.stories = [{ id: 's1', brandId: 'b1', inDeck: true }, { id: 's2', brandId: 'b1', inDeck: false }, { id: 's3', brandId: 'b2', inDeck: false }];
+  c = overviewOf(d, { today: '2026-12-21' }).find((x) => x.key === 'content');
+  assert.equal(c.summary, '3 stories · 1 in the deck');
+  c = overviewOf(d, { today: '2026-12-21', brandId: 'b2' }).find((x) => x.key === 'content');
+  assert.equal(c.summary, '1 story · 0 in the deck');
+});

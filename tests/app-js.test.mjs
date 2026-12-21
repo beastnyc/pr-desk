@@ -8,7 +8,7 @@ const count = (re) => (src.match(re) ?? []).length;
 // Guards against a handler being wired up inside another handler, which made every
 // later save run twice (found 2026-12-21: adding a contact re-registered the pitch form).
 test('each form and control is wired up exactly once, at the top level', () => {
-  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form', 'mention-form', 'watch-form', 'check-form']) {
+  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form', 'mention-form', 'watch-form', 'check-form', 'story-form']) {
     const re = new RegExp(`^\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'gm');
     const all = new RegExp(`\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'g');
     assert.equal(count(all), count(re), `${id}: a listener is registered somewhere other than the top level`);
@@ -177,4 +177,13 @@ test('a mention card links only https, labels Margot, and a negative one offers 
   assert.match(card, /location\.hash = '#crisis'/);
   assert.doesNotMatch(card, /api\('POST', '\/api\/crisis/);
   assert.doesNotMatch(card, /innerHTML/);
+});
+
+test('story cards show your words as text, pick for the deck by hand, and Publishing Desk opens on its own port', () => {
+  const card = src.slice(src.indexOf('function storyCard('), src.indexOf('async function loadStories('));
+  assert.match(card, /textContent: s\.story/);
+  assert.match(card, /api\('PATCH', `\/api\/stories\/\$\{s\.id\}`, \{ inDeck/);
+  assert.doesNotMatch(card, /innerHTML/);
+  assert.match(src, /function publishingDeskUrl\(/);
+  assert.match(src, /8453[\s\S]{0,80}8452/);
 });
