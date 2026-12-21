@@ -198,3 +198,12 @@ test('event cards tick their checklist by hand, and a find can become an event w
   assert.match(start, /location\.hash = '#events'/);
   assert.doesNotMatch(start, /api\(/);
 });
+
+test('insight bars carry their number as text and a hover title, never colour alone', () => {
+  const bars = src.slice(src.indexOf('function barList('), src.indexOf('async function loadInsights('));
+  assert.match(bars, /title:/);
+  assert.match(bars, /textContent: String\(r\.count\)/);
+  assert.doesNotMatch(bars, /innerHTML/);
+  const load = src.slice(src.indexOf('async function loadInsights('), src.indexOf('async function loadInsights(') + 2500);
+  assert.match(load, /<table|el\('table'/);
+});

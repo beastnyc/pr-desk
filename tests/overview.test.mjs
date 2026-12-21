@@ -137,3 +137,9 @@ test('events are live: upcoming count, the next one, and follow-ups due', () => 
   ev = overviewOf(d, { today: '2026-12-21' }).find((x) => x.key === 'events');
   assert.equal(ev.summary, '2 upcoming · next: CUNY panel, Jan 8 · 1 follow-up due');
 });
+
+test('measurement opens Insights, and nothing is "coming" any more', () => {
+  const o = overviewOf(data(), { today: '2026-12-21' });
+  assert.equal(o.find((c) => c.key === 'measure').view, 'insights');
+  assert.deepEqual(o.filter((c) => c.state !== 'live').map((c) => c.key), []);
+});

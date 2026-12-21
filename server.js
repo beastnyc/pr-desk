@@ -23,6 +23,7 @@ import { overviewOf } from './overview.js';
 import { saveStrategy, strategyOf } from './strategy.js';
 import { addWork, editWork, listWork } from './work.js';
 import { addStory, editStory, listStories } from './stories.js';
+import { insightsOf } from './insights.js';
 import { addEvent, editEvent, listEvents, markEventFollowedUp } from './events.js';
 import { addMention, editMention, listMentions, reputationOf, saveReputationCheck, saveWatch, watchOf } from './mentions.js';
 
@@ -259,6 +260,10 @@ export function createServer({
       if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change work items');
       const body = await readJson(req);
       return send(res, 200, await mutate((data) => editWork(data, workItem[1], body, { now })));
+    }
+    if (pathname === '/api/insights' && req.method === 'GET') {
+      const today = now().toLocaleDateString('en-CA');
+      return send(res, 200, insightsOf(await store.load(), { today, brandId: searchParams.get('brand') || undefined }));
     }
     if (pathname === '/api/events') {
       if (req.method === 'GET') {
