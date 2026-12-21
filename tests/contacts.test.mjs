@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addContact, editContact, pitchWarnings, ROLES } from '../contacts.js';
+import { addContact, editContact, pitchWarnings, ROLES, CONTACT_GROUPS, contactGroup } from '../contacts.js';
 import { InputError } from '../errors.js';
 
 const NOW = new Date('2026-12-21T15:00:00Z');
@@ -25,7 +25,7 @@ test('a name is required', () => {
 });
 
 test('role must be one of the known roles', () => {
-  assert.deepEqual(ROLES, ['journalist', 'podcast host', 'editor', 'newsletter', 'event']);
+  assert.deepEqual(ROLES, ['journalist', 'podcast host', 'editor', 'newsletter', 'event', 'creator', 'community partner', 'policymaker or institution', 'team']);
   assert.throws(() => addContact(fresh(), { name: 'X', role: 'influencer' }, opts), /role/i);
 });
 
@@ -80,4 +80,27 @@ test('a pitch sent more than 30 days ago, or never sent, raises no warning', () 
   data.pitches.push({ id: 'p1', contactId: a.id, status: 'sent', sentAt: '2026-11-20T12:00:00Z' });
   data.pitches.push({ id: 'p2', contactId: a.id, status: 'draft' });
   assert.deepEqual(pitchWarnings(data, a.id, NOW), []);
+});
+
+test('people and partners: creators, community partners, policymakers and team join the press types', () => {
+  const data = fresh();
+  for (const role of ['creator', 'community partner', 'policymaker or institution', 'team']) {
+    assert.equal(addContact(data, { name: role, role }, opts).role, role);
+  }
+  assert.deepEqual(Object.keys(CONTACT_GROUPS), ['press', 'creators', 'community', 'public', 'internal']);
+  assert.deepEqual(CONTACT_GROUPS.press, ['journalist', 'podcast host', 'editor', 'newsletter', 'event']);
+  assert.deepEqual(Object.values(CONTACT_GROUPS).flat().sort(), [...ROLES].sort());
+  assert.equal(contactGroup('editor'), 'press');
+  assert.equal(contactGroup('creator'), 'creators');
+  assert.equal(contactGroup('community partner'), 'community');
+  assert.equal(contactGroup('policymaker or institution'), 'public');
+  assert.equal(contactGroup('team'), 'internal');
+});
+
+test('an old press contact keeps its type when edited, and do-not-contact still warns for a new type', () => {
+  const data = fresh();
+  const old = addContact(data, { name: 'Ana', role: 'journalist' }, opts);
+  assert.equal(editContact(data, old.id, { notes: 'met at a panel' }, opts).role, 'journalist');
+  const creator = addContact(data, { name: 'Kai', role: 'creator', doNotContact: true }, opts);
+  assert.deepEqual(pitchWarnings(data, creator.id, NOW).map((w) => w.code), ['do-not-contact']);
 });

@@ -5,7 +5,7 @@ import { overviewOf, COMPONENTS } from '../overview.js';
 const data = () => ({
   brands: [{ id: 'b1', name: 'Bianca East', kind: 'personal', status: 'live' }, { id: 'b2', name: 'My Hyperfix', kind: 'project', status: 'in progress' }],
   angles: [{ id: 'a1', brandId: 'b1', title: 'x' }, { id: 'a2', brandId: 'b1', title: 'y' }, { id: 'a3', brandId: 'b2', title: 'z' }],
-  contacts: [{ id: 'c1' }, { id: 'c2' }],
+  contacts: [{ id: 'c1', role: 'journalist' }, { id: 'c2', role: 'editor' }],
   pitches: [
     { id: 'p1', brandId: 'b1', status: 'sent', followUpOn: '2026-12-20' },
     { id: 'p2', brandId: 'b1', status: 'booked' },
@@ -77,7 +77,18 @@ test('work items bring thought leadership, digital, creators, community, public 
   assert.equal(by.thought.summary, '99 research terms · 2 pieces of work, 1 in progress');
   assert.equal(by.public.state, 'live');
   assert.equal(by.public.view, 'work');
-  assert.equal(by.public.summary, '1 piece of work, 0 in progress');
-  assert.equal(by.internal.summary, 'Nothing yet');
+  assert.equal(by.public.summary, '0 policymakers or institutions · 1 piece of work, 0 in progress');
+  assert.equal(by.internal.summary, '0 team members · Nothing yet');
   assert.equal(by.digital.summary, 'Nothing yet · posts live in Publishing Desk');
+});
+
+test('people and partners count toward their parts, and media counts only press contacts', () => {
+  const d = data();
+  d.contacts.push({ id: 'c3', role: 'creator' }, { id: 'c4', role: 'creator' }, { id: 'c5', role: 'community partner' }, { id: 'c6', role: 'policymaker or institution' }, { id: 'c7', role: 'team' });
+  const by = Object.fromEntries(overviewOf(d, { today: '2026-12-21' }).map((c) => [c.key, c]));
+  assert.equal(by.media.summary, '2 contacts · 1 pitch out · 1 follow-up due');
+  assert.equal(by.creators.summary, '2 creators · Nothing yet');
+  assert.equal(by.community.summary, '1 community partner · Nothing yet');
+  assert.equal(by.public.summary, '1 policymaker or institution · Nothing yet');
+  assert.equal(by.internal.summary, '1 team member · Nothing yet');
 });

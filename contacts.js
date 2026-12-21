@@ -1,7 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 
-export const ROLES = ['journalist', 'podcast host', 'editor', 'newsletter', 'event'];
+// People and partners, grouped by the part of PR they belong to. Press comes first
+// because every older contact is press and keeps its role.
+export const CONTACT_GROUPS = {
+  press: ['journalist', 'podcast host', 'editor', 'newsletter', 'event'],
+  creators: ['creator'],
+  community: ['community partner'],
+  public: ['policymaker or institution'],
+  internal: ['team'],
+};
+export const ROLES = Object.values(CONTACT_GROUPS).flat();
+export const contactGroup = (role) => Object.keys(CONTACT_GROUPS).find((g) => CONTACT_GROUPS[g].includes(role)) ?? 'press';
 const RECENT_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

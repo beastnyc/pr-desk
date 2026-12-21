@@ -34,7 +34,7 @@
     </nav>
     <p class="grp">Relationships</p>
     <nav class="views" aria-label="Relationships">
-      <a href="#contacts" data-view="contacts">Contacts</a>
+      <a href="#contacts" data-view="contacts">People and partners</a>
     </nav>
     <p class="grp">Reputation</p>
     <nav class="views" aria-label="Reputation">
@@ -141,14 +141,15 @@
     </section>
     <section id="view-contacts" data-view="contacts" hidden>
 
-      <h2>Contacts</h2>
-      <p class="hint">Journalists, hosts and editors you might pitch. Kept only on the Mini.</p>
+      <h2>People and partners</h2>
+      <p class="hint">Press, creators, community partners, policymakers and your team. Kept only on the Mini.</p>
+      <div id="contact-filters" class="chips" role="group" aria-label="Filter by type"></div>
       <ul id="contact-list"></ul>
       <details id="add-contact">
-        <summary><h2>Add a contact</h2></summary>
+        <summary><h2>Add a person or partner</h2></summary>
         <form id="contact-form">
           <label>Name <input name="name" autocomplete="off" required></label>
-          <label>Outlet <input name="outlet" autocomplete="off" placeholder="Publication, podcast or event"></label>
+          <label>Outlet <input name="outlet" autocomplete="off" placeholder="Publication, podcast, event, channel or organization"></label>
           <label>Role
             <select name="role">
               <option value="journalist">Journalist</option>
@@ -156,6 +157,10 @@
               <option value="editor">Editor</option>
               <option value="newsletter">Newsletter</option>
               <option value="event">Event</option>
+              <option value="creator">Creator</option>
+              <option value="community partner">Community partner</option>
+              <option value="policymaker or institution">Policymaker or institution</option>
+              <option value="team">Team</option>
             </select>
           </label>
           <label>Email <input name="email" type="email" autocomplete="off"></label>
@@ -211,7 +216,7 @@
           <input type="hidden" name="pitchId">
           <p id="coverage-pitch" class="hint" hidden></p>
           <label>Brand <select name="brandId"></select></label>
-          <label>Outlet <input name="outlet" autocomplete="off" required placeholder="Publication, podcast or event"></label>
+          <label>Outlet <input name="outlet" autocomplete="off" required placeholder="Publication, podcast, event, channel or organization"></label>
           <label>Title <input name="title" autocomplete="off" required placeholder="Headline or episode title"></label>
           <label>Link <input name="url" type="url" autocomplete="off" placeholder="https://"></label>
           <label>Date it ran <input name="date" type="date" required></label>
