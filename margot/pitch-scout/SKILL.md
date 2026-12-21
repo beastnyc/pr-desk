@@ -52,12 +52,27 @@ Mail mailbox that PR request digests are filed into).
    - `deadline`: `YYYY-MM-DD` if they gave one, else leave it out.
    - `contact`: copy one route from `routes` exactly (`email`, `link` or `dm`). Never invent or
      guess an address.
+   - `requirements`: what the opening asks for, as short lines read from its page or post (up to
+     10): deadline, format (talk, workshop, panel, episode, written piece), length or word count,
+     who can apply, online or in person, what to send (abstract, bio, headshot, links), and any
+     pay or fee. Only what the source says; if it says little, list only that.
+   - `ideas`: 2 or 3 things Bianca could propose for this opening (up to 5), each
+     `{ "format": "talk" | "workshop" | "panel" | "episode" | "essay" | "story" | "other",
+     "title": a working title, "pitch": one or two lines on what it would cover }`. Build them from
+     her angles and live brands in the context, and fit them to what the opening asks for (a
+     speaking call gets talks or workshops, a podcast gets episode topics, a newsletter gets a story
+     or essay). They are suggestions for her to choose from, not commitments.
    - Optional `draftSubject` and `draftBody`: a short reply pitch in Bianca's voice. It is labelled
      "Drafted by Margot" and still needs her approval of the exact text.
 7. Keep at most 5, best first. Save the list as JSON to `/tmp/pitch-scout.json` and run
    `node ~/Projects/pr-desk/scout/scout.mjs post /tmp/pitch-scout.json`. `duplicate` and
    `over limit` and `skipped: looks paid` are fine. Anything `refused` goes in the run log.
-8. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
+8. Older finds: run `node ~/Projects/pr-desk/scout/scout.mjs finds`. For each one with
+   `needsNotes: true`, open its `sourceUrl` (or reread its `request`) and write its `requirements`
+   and `ideas` as in step 6. Save `[{ "id", "requirements", "ideas" }, ...]` to
+   `/tmp/pitch-scout-notes.json` and run `node ~/Projects/pr-desk/scout/scout.mjs note
+   /tmp/pitch-scout-notes.json`.
+9. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
 
 ## Rules
 

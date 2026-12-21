@@ -213,6 +213,12 @@ test('Margot files finds with her key; you Use or Dismiss them; Margot cannot Us
     await margot('/api/margot/opportunities', find(2));
     const open = (await call(base, 'GET', '/api/opportunities')).body;
     assert.equal(open.length, 2);
+    const ideas = { requirements: ['Online, 30 minutes'], ideas: [{ format: 'talk', title: 'Learning in public' }] };
+    const patch = (headers) => fetch(`${base}/api/margot/opportunities/${filed.body.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(ideas) });
+    assert.equal((await patch({})).status, 401, 'only Margot\'s key can add her notes');
+    const noted = await patch({ authorization: 'Bearer k-123' });
+    assert.equal(noted.status, 200);
+    assert.equal((await call(base, 'GET', '/api/opportunities')).body.find((o) => o.id === filed.body.id).ideas[0].title, 'Learning in public');
     assert.equal((await margot(`/api/opportunities/${filed.body.id}/use`, {})).status, 403);
     const used = await call(base, 'POST', `/api/opportunities/${filed.body.id}/use`);
     assert.equal(used.status, 201);

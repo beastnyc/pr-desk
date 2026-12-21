@@ -121,3 +121,12 @@ test('chat sends the picked brand, and a Margot reply can start a pitch labelled
   assert.match(pitch, /form\.dataset\.fromChat[\s\S]*'\/api\/chat\/pitch'/);
   assert.match(pitch, /delete form\.dataset\.fromChat/);
 });
+
+test("a find card shows its requirements and Margot's ideas as text", () => {
+  const card = src.slice(src.indexOf('function opportunityCard('), src.indexOf('function fillList('));
+  assert.match(card, /What they ask for/);
+  assert.match(card, /o\.requirements/);
+  assert.match(card, /Ideas you could propose/);
+  assert.match(card, /o\.ideas/);
+  assert.doesNotMatch(card, /innerHTML/);
+});

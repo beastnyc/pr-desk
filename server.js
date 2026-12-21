@@ -13,7 +13,7 @@ import {
   addMargotStatement, addStatement, addTellFirst, approveStatement, closeCrisis, crisisView, editStatement,
   logEntry, openCrisis, removeTellFirst, updateCrisis, useStatement,
 } from './crisis.js';
-import { addOpportunity, dismissOpportunity, openOpportunities, useOpportunity } from './opportunities.js';
+import { addOpportunity, dismissOpportunity, noteOpportunity, openOpportunities, useOpportunity } from './opportunities.js';
 import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createChat } from './chat.js';
@@ -115,6 +115,13 @@ export function createServer({
       if (!keyMatches(bearerOf(req), margotKey)) throw new InputError(401, 'Wrong or missing Margot key');
       const body = await readJson(req);
       return send(res, 201, await mutate((data) => addOpportunity(data, body, { now, today: localDay() })));
+    }
+    const noteFind = pathname.match(/^\/api\/margot\/opportunities\/([\w-]+)$/);
+    if (noteFind && req.method === 'PATCH') {
+      if (!margotKey) throw new InputError(503, 'Margot key is not set on this server');
+      if (!keyMatches(bearerOf(req), margotKey)) throw new InputError(401, 'Wrong or missing Margot key');
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => noteOpportunity(data, noteFind[1], body, { now })));
     }
     if (pathname === '/api/opportunities' && req.method === 'GET') {
       return send(res, 200, openOpportunities(await store.load(), { today: localDay(), brandId: searchParams.get('brand') || undefined }));
