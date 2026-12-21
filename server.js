@@ -18,6 +18,7 @@ import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createChat } from './chat.js';
 import { chatContext, pitchFromChat } from './chat-context.js';
+import { createTerms } from './terms.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
@@ -55,6 +56,10 @@ export function createServer({
     url: process.env.MARGOT_CHAT_URL || undefined,
     token: process.env.MARGOT_GATEWAY_TOKEN ?? '',
     agent: process.env.MARGOT_AGENT || undefined,
+  }),
+  terms = createTerms({
+    file: process.env.TERMS_STUDIO_FILE || undefined,
+    includeVoice: process.env.TERMS_STUDIO_VOICE === '1',
   }),
 } = {}) {
   // One write at a time, so two quick taps can't overwrite each other.
@@ -224,12 +229,13 @@ export function createServer({
     if (pitch && req.method === 'POST' && pitch[2] === 'undo') {
       return send(res, 200, await mutate((data) => undoStatus(data, pitch[1], { now })));
     }
+    if (pathname === '/api/terms' && req.method === 'GET') return send(res, 200, await terms.list());
     if (pathname === '/api/chat') {
       if (req.method === 'GET') return send(res, 200, await chat.history());
       if (req.method === 'POST') {
         const body = await readJson(req);
         const today = now().toLocaleDateString('en-CA');
-        const context = chatContext(await store.load(), { brandId: body.brandId || undefined, today });
+        const context = chatContext(await store.load(), { brandId: body.brandId || undefined, today, terms: (await terms.list()).terms });
         return send(res, 200, await chat.send(body.text, { context }));
       }
     }

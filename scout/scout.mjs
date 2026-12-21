@@ -26,8 +26,12 @@ async function getJson(url) {
 }
 
 export async function context({ deskUrl }) {
-  const [brands, angles] = await Promise.all([getJson(`${deskUrl}/api/brands`), getJson(`${deskUrl}/api/angles`)]);
+  const [brands, angles, research] = await Promise.all([
+    getJson(`${deskUrl}/api/brands`), getJson(`${deskUrl}/api/angles`), getJson(`${deskUrl}/api/terms`).catch(() => ({ terms: [] })),
+  ]);
   return {
+    // Bianca's research terms, for writing ideas only. Unpublished: never put them in web searches.
+    terms: research.terms.map((t) => ({ name: t.name, kind: t.kind, about: t.about.slice(0, 240), aiDrafted: t.drafted.includes('about') })),
     brands: brands.map((b) => ({
       id: b.id, name: b.name, kind: b.kind, status: b.status, live: b.status === 'live', oneLine: b.oneLine, url: b.url,
       angles: angles.filter((a) => a.brandId === b.id).map((a) => ({ id: a.id, title: a.title, hook: a.hook })),

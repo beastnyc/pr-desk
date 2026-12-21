@@ -134,7 +134,7 @@ test('a find can carry its requirements and Margot\'s ideas for what you could p
   const o = addOpportunity(data, find(1, extras), opts);
   assert.deepEqual(o.requirements, ['Online, 30 minutes', 'Abstract up to 300 words', 'Speakers must be autistic']);
   assert.equal(o.ideas.length, 2);
-  assert.deepEqual(o.ideas[0], { format: 'talk', title: 'Learning in public with an AuDHD brain', pitch: 'Why half-built work is worth sharing.' });
+  assert.deepEqual(o.ideas[0], { format: 'talk', title: 'Learning in public with an AuDHD brain', pitch: 'Why half-built work is worth sharing.', terms: [] });
   const plain = addOpportunity(data, find(2), opts);
   assert.deepEqual(plain.requirements, []);
   assert.deepEqual(plain.ideas, []);
@@ -162,4 +162,11 @@ test('Margot can add requirements and ideas to a find she already filed, until y
   dismissOpportunity(data, o.id, { now });
   assert.throws(() => noteOpportunity(data, o.id, extras, { now }), { status: 409 });
   assert.throws(() => noteOpportunity(data, 'nope', extras, { now }), { status: 404 });
+});
+
+test('an idea can name the research terms it is built on', () => {
+  const o = addOpportunity(world(), find(1, { ideas: [{ format: 'talk', title: 'When ideas chain', terms: ['Cascade Synthesis', ' ', 'Infinite-tabs paralysis', 'a', 'b', 'c'] }] }), opts);
+  assert.deepEqual(o.ideas[0].terms, ['Cascade Synthesis', 'Infinite-tabs paralysis', 'a']);
+  const plain = addOpportunity(world(), find(2, { ideas: [{ format: 'talk', title: 'Plain' }] }), opts);
+  assert.deepEqual(plain.ideas[0].terms, []);
 });

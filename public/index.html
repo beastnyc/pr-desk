@@ -31,6 +31,10 @@
     <nav class="views" aria-label="Crisis screens">
       <a href="#crisis" data-view="crisis">Crisis room</a>
     </nav>
+    <p class="grp">Research</p>
+    <nav class="views" aria-label="Research">
+      <a href="#terms" data-view="terms">Your terms</a>
+    </nav>
     <p class="grp">Margot</p>
     <nav class="views" aria-label="Margot">
       <a href="#margot" data-view="margot">Chat with Margot</a>
@@ -242,6 +246,15 @@
         <summary><h2>Past crises</h2></summary>
         <ul id="crisis-past" class="today-list"></ul>
       </details>
+    </section>
+
+    <section id="view-terms" data-view="terms" hidden>
+      <h1>Your terms</h1>
+      <p class="hint">Your adopted terms from Terms Studio, read only. This is private research: Margot builds pitch ideas from it, and nothing from it goes out without your OK.</p>
+      <p id="terms-off" class="warn" hidden>Terms Studio isn't connected on this computer.</p>
+      <label class="sr-only" for="terms-search">Search your terms</label>
+      <input id="terms-search" type="search" autocomplete="off" placeholder="Search your terms">
+      <ul id="terms-list" class="terms-list"></ul>
     </section>
 
     <section id="view-margot" data-view="margot" hidden>

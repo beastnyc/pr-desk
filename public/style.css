@@ -349,3 +349,5 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .opportunity .reqs, .opportunity .ideas { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
 .opportunity .ideas li { display: grid; gap: 2px; }
 .idea-format { justify-self: start; padding: 1px 8px; border-radius: 999px; background: var(--margot); font-size: 12px; font-weight: 700; }
+.terms-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+#terms-search { width: 100%; max-width: 420px; }

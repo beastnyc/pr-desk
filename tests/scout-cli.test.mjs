@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from '../server.js';
 import { createStore } from '../store.js';
+import { webQueries } from '../scout/web.mjs';
 import { context, noteFinds, openFinds, postFinds, readState, writeState } from '../scout/scout.mjs';
 
 async function withDesk(fn) {
@@ -62,4 +63,19 @@ test('finds lists the open finds still missing requirements or ideas, and note f
     const after = await openFinds({ deskUrl: base });
     assert.equal(after[0].needsNotes, false);
   });
+});
+
+test('context carries your research terms for ideas, and web searches never include them', async () => {
+  const terms = { list: async () => ({ available: true, terms: [{ id: 'term:Cascade Synthesis', name: 'Cascade Synthesis', kind: 'concept', about: 'Insights chain. More text.', drafted: ['about'] }] }) };
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-scout-')) });
+  const server = createServer({ store, margotKey: 'k', terms });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const me = await json(base, '/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' });
+    await json(base, '/api/angles', { brandId: me.id, title: 'Learning in public' });
+    const ctx = await context({ deskUrl: base });
+    assert.deepEqual(ctx.terms, [{ name: 'Cascade Synthesis', kind: 'concept', about: 'Insights chain. More text.', aiDrafted: true }]);
+    assert.ok(!JSON.stringify(webQueries(ctx)).includes('Cascade'), 'research terms stay out of web searches');
+  } finally { await new Promise((r) => server.close(r)); }
 });

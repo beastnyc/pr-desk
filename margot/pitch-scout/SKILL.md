@@ -16,7 +16,11 @@ Mail mailbox that PR request digests are filed into).
 ## Steps
 
 1. Context: `node ~/Projects/pr-desk/scout/scout.mjs context`. It prints Bianca's brands (with
-   `live` true or false) and each brand's story angles. Match only against these.
+   `live` true or false) and each brand's story angles. Match only against these. It also prints
+   `terms`: her own research terms from Terms Studio (name, kind, a short description, and
+   `aiDrafted` when that description is a draft rather than her words). Use them only for ideas
+   (step 6). They are unpublished research: never put a term in a web search or anywhere outside
+   PR Desk.
 2. Requests: `node ~/Projects/pr-desk/scout/scout.mjs requests`. It prints new public request
    posts since the last run, each with `sourceUrl`, `requester`, `text`, `postedAt` and `routes`
    (ways to reach them, best first). If it fails, note the error in the run log and carry on.
@@ -61,7 +65,10 @@ Mail mailbox that PR request digests are filed into).
      "title": a working title, "pitch": one or two lines on what it would cover }`. Build them from
      her angles and live brands in the context, and fit them to what the opening asks for (a
      speaking call gets talks or workshops, a podcast gets episode topics, a newsletter gets a story
-     or essay). They are suggestions for her to choose from, not commitments.
+     or essay). They are suggestions for her to choose from, not commitments. Where one of her
+     research terms gives the idea a fresher, more distinctive angle, build the idea on it and list
+     it in `terms` (up to 3 names, exactly as in the context). Name the term; don't quote its
+     description as if Bianca wrote it.
    - Optional `draftSubject` and `draftBody`: a short reply pitch in Bianca's voice. It is labelled
      "Drafted by Margot" and still needs her approval of the exact text.
 7. Keep at most 5, best first. Save the list as JSON to `/tmp/pitch-scout.json` and run
@@ -80,3 +87,6 @@ Mail mailbox that PR request digests are filed into).
 - Never contact anyone. PR Desk refuses finds for people marked do not contact.
 - Never approve anything. PR Desk refuses Margot's key on approval and on Use or Dismiss.
 - Don't text Bianca about the run unless she asks for it.
+- Terms Studio is Bianca's private research. Its terms may shape ideas inside PR Desk, but they never
+  go into web searches, posts, or anything public. A pitch that uses one still needs her approval of
+  the exact text, like every pitch.
