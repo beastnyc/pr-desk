@@ -27,8 +27,13 @@ export function addOpportunity(data, body = {}, { now = () => new Date(), today,
   data.opportunities ??= [];
   const source = text(body.source);
   if (!SOURCES.includes(source)) throw new InputError(400, `Source must be one of: ${SOURCES.join(', ')}`);
-  const sourceUrl = text(body.sourceUrl);
-  if (!isHttps(sourceUrl)) throw new InputError(400, 'A find needs the https link where you saw it');
+  // Where it came from: an https link, or for an email digest, which email and which query in it.
+  const sourceUrl = text(body.sourceUrl) || null;
+  const sourceRef = source === 'email' ? text(body.sourceRef) || null : null;
+  if (sourceUrl ? !isHttps(sourceUrl) : !sourceRef) {
+    throw new InputError(400, source === 'email' ? 'A find from an email needs its link or email reference' : 'A find needs the https link where you saw it');
+  }
+  const seenKey = sourceUrl ?? sourceRef;
   const title = text(body.title);
   if (!title) throw new InputError(400, 'A find needs a title');
   const brandId = requireBrand(data, text(body.brandId)).id;
@@ -41,7 +46,7 @@ export function addOpportunity(data, body = {}, { now = () => new Date(), today,
   const deadline = text(body.deadline);
   if (deadline && !isDay(deadline)) throw new InputError(400, 'Deadline must be YYYY-MM-DD');
   const role = ROLES.includes(text(body.role)) ? text(body.role) : 'journalist';
-  if (data.opportunities.some((o) => o.sourceUrl === sourceUrl)) throw new InputError(409, 'Already seen this one');
+  if (data.opportunities.some((o) => (o.sourceUrl ?? o.sourceRef) === seenKey)) throw new InputError(409, 'Already seen this one');
   if (kind === 'email') {
     const blocked = data.contacts.find((c) => c.doNotContact && c.email.toLowerCase() === value.toLowerCase());
     if (blocked) throw new InputError(409, `${blocked.name} is marked do not contact`);
@@ -51,7 +56,7 @@ export function addOpportunity(data, body = {}, { now = () => new Date(), today,
   }
   const at = now().toISOString();
   const opp = {
-    id: newId(), source, sourceUrl, title, request: text(body.request), outlet: text(body.outlet),
+    id: newId(), source, sourceUrl, sourceRef, title, request: text(body.request), outlet: text(body.outlet),
     requester: text(body.requester), role, brandId, angleId, whyFit: text(body.whyFit), deadline: deadline || null,
     contact: { kind, value }, draftSubject: text(body.draftSubject), draftBody: text(body.draftBody),
     status: 'new', pitchId: null, foundOn: today, createdAt: at, updatedAt: at,
@@ -85,7 +90,7 @@ function contactFor(data, o, opts) {
     role: o.role,
     email: o.contact.kind === 'email' ? o.contact.value : '',
     links: o.contact.kind === 'email' ? [] : [o.contact.value],
-    notes: `Found by Margot: ${o.sourceUrl}`,
+    notes: `Found by Margot: ${o.sourceUrl ?? o.sourceRef}`,
   }, opts);
 }
 

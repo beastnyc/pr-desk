@@ -109,3 +109,14 @@ test('a find reached by a form becomes a contact with that link and no email', (
   assert.equal(contact.email, '');
   assert.deepEqual(contact.links, ['https://curiousminds.example/guests']);
 });
+
+test('a find from an email digest uses the email reference instead of a link, and repeats are caught', () => {
+  const data = world();
+  const email = { source: 'email', sourceUrl: '', sourceRef: 'email:<m1@example.com>#1' };
+  const o = addOpportunity(data, find(1, email), opts);
+  assert.equal(o.sourceUrl, null);
+  assert.equal(o.sourceRef, 'email:<m1@example.com>#1');
+  assert.throws(() => addOpportunity(data, find(2, email), opts), { status: 409 });
+  assert.throws(() => addOpportunity(data, find(3, { source: 'email', sourceUrl: '', sourceRef: '' }), opts), { status: 400 });
+  assert.throws(() => addOpportunity(data, find(4, { source: 'web', sourceUrl: '', sourceRef: 'email:<x>#1' }), opts), { status: 400 });
+});

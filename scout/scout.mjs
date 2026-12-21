@@ -2,12 +2,15 @@
 // Margot's pitch scout helper. It gathers raw requests; Margot judges the fit and writes the finds.
 //   node scout/scout.mjs context            -> Bianca's brands and story angles, to match against
 //   node scout/scout.mjs requests           -> new #journorequest-style posts on Bluesky since the last run
+//   node scout/scout.mjs digests [file]     -> queries from PR request emails in Mail's "PR requests" mailbox
+//                                             (or from a saved text file, to check one by hand)
 //   node scout/scout.mjs post finds.json    -> sends Margot's finds to PR Desk (at most 5 a day are kept)
 //   node scout/scout.mjs done               -> records this run, so tomorrow starts here
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromBluesky } from './requests.mjs';
+import { fromMessages, readMailbox } from './digests.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -76,6 +79,11 @@ async function main([cmd, arg]) {
       tags: (env.BLUESKY_REQUEST_TAGS ?? 'journorequest,prrequest,mediarequest').split(',').map((t) => t.trim()).filter(Boolean),
       login: { handle: env.BLUESKY_HANDLE, appPassword: env.BLUESKY_APP_PASSWORD },
     });
+  } else if (cmd === 'digests') {
+    const messages = arg
+      ? [{ messageId: `<file:${path.basename(arg)}>`, subject: path.basename(arg), sender: '', received: new Date().toISOString(), content: await readFile(arg, 'utf8') }]
+      : await readMailbox({ mailbox: env.PR_REQUESTS_MAILBOX ?? 'PR requests', since: await readState(STATE) });
+    out = fromMessages(messages);
   } else if (cmd === 'post') {
     if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
     out = await postFinds({ deskUrl, key: env.PR_DESK_MARGOT_KEY, finds: JSON.parse(await readFile(arg, 'utf8')) });
@@ -83,7 +91,7 @@ async function main([cmd, arg]) {
     await writeState(STATE);
     out = { recorded: STATE };
   } else {
-    console.error('Usage: scout.mjs context | requests | post <finds.json> | done');
+    console.error('Usage: scout.mjs context | requests | digests [file] | post <finds.json> | done');
     process.exit(2);
   }
   console.log(JSON.stringify(out, null, 2));
