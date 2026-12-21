@@ -140,3 +140,11 @@ test("the terms screen shows your terms as text and can start an angle from one"
   const opp = src.slice(src.indexOf('function opportunityCard('), src.indexOf('function fillList('));
   assert.match(opp, /Built on your term/);
 });
+
+test('overview cards are text, open their screen, and mark what is coming', () => {
+  const card = src.slice(src.indexOf('function overviewCard('), src.indexOf('async function loadOverview('));
+  assert.match(card, /location\.hash = `#\$\{c\.view\}`/);
+  assert.match(card, /Coming next/);
+  assert.doesNotMatch(card, /innerHTML/);
+  assert.match(src, /await loadOverview\(\);/);
+});

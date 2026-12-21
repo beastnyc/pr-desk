@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { overviewOf, COMPONENTS } from '../overview.js';
+
+const data = () => ({
+  brands: [{ id: 'b1', name: 'Bianca East', kind: 'personal', status: 'live' }, { id: 'b2', name: 'My Hyperfix', kind: 'project', status: 'in progress' }],
+  angles: [{ id: 'a1', brandId: 'b1', title: 'x' }, { id: 'a2', brandId: 'b1', title: 'y' }, { id: 'a3', brandId: 'b2', title: 'z' }],
+  contacts: [{ id: 'c1' }, { id: 'c2' }],
+  pitches: [
+    { id: 'p1', brandId: 'b1', status: 'sent', followUpOn: '2026-12-20' },
+    { id: 'p2', brandId: 'b1', status: 'booked' },
+    { id: 'p3', brandId: 'b2', status: 'draft' },
+  ],
+  coverage: [{ id: 'v1', brandId: 'b1', type: 'podcast' }],
+  opportunities: [{ id: 'o1', status: 'new', brandId: 'b1', createdAt: '2026-12-21' }, { id: 'o2', status: 'dismissed', brandId: 'b1', createdAt: '2026-12-21' }],
+  crises: [], statements: [{ id: 's1', approvedFingerprint: 'abc' }, { id: 's2', approvedFingerprint: null }],
+});
+
+test('there are 15 components, numbered in order, each pointing at a screen or marked coming', () => {
+  assert.equal(COMPONENTS.length, 15);
+  assert.deepEqual(COMPONENTS.map((c) => c.n), Array.from({ length: 15 }, (_, i) => i + 1));
+  const o = overviewOf(data(), { today: '2026-12-21', termsCount: 99 });
+  assert.equal(o.length, 15);
+  for (const c of o) {
+    assert.ok(c.name && c.summary, c.name);
+    assert.ok(['live', 'coming'].includes(c.state), c.name);
+    if (c.state === 'live') assert.ok(c.view, `${c.name} needs a screen`);
+  }
+});
+
+test('live parts show real counts from the desk', () => {
+  const by = Object.fromEntries(overviewOf(data(), { today: '2026-12-21', termsCount: 99 }).map((c) => [c.key, c]));
+  assert.equal(by.media.summary, '2 contacts · 1 pitch out · 1 follow-up due');
+  assert.equal(by.publicity.summary, '1 open find from Margot · 1 booked');
+  assert.equal(by.positioning.summary, '2 brands · 3 angles');
+  assert.equal(by.crisis.summary, 'No crisis open · 1 approved statement ready');
+  assert.equal(by.thought.summary, '99 research terms to build on');
+  assert.equal(by.measure.summary, '1 piece of coverage · 1 of 2 pitches out got a yes');
+  assert.equal(by.public.state, 'coming');
+});
+
+test('a picked brand narrows the counts', () => {
+  const by = Object.fromEntries(overviewOf(data(), { today: '2026-12-21', brandId: 'b2', termsCount: 0 }).map((c) => [c.key, c]));
+  assert.equal(by.media.summary, '2 contacts · 0 pitches out · 0 follow-ups due');
+  assert.equal(by.positioning.summary, '1 brand · 1 angle');
+});
+
+test('an open crisis shows on the crisis card', () => {
+  const d = data();
+  d.crises.push({ id: 'k', status: 'open', title: 'Bad review' });
+  const crisis = overviewOf(d, { today: '2026-12-21' }).find((c) => c.key === 'crisis');
+  assert.equal(crisis.summary, 'Open now: Bad review');
+  assert.equal(crisis.alert, true);
+});

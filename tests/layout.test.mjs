@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis', 'terms', 'margot']);
+  assert.deepEqual(links, ['overview', 'today', 'angles', 'terms', 'board', 'coverage', 'deck', 'contacts', 'crisis', 'margot']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -45,21 +45,21 @@ test('one function switches screens', () => {
 });
 
 test('Today is the first screen and opens by default', () => {
-  assert.match(html, /<nav class="views"[^>]*>\s*<a href="#today" data-view="today">Today<\/a>/);
+  assert.match(html, /<nav class="views" aria-label="Home">\s*<a href="#overview" data-view="overview">Overview<\/a>\s*<a href="#today" data-view="today">Today<\/a>/);
   assert.match(html, /<section id="view-today" data-view="today">/);
   assert.match(html, /<section id="view-board" data-view="board" hidden>/);
   assert.match(js, /VIEWS\.includes\(hash\) \? hash : 'today'/);
   for (const id of ['today-opportunities', 'today-follow-ups', 'today-no-reply', 'today-ready', 'today-replies']) assert.match(html, new RegExp(`id="${id}"`));
 });
 
-test('a Press group in the sidebar holds Coverage, with its form and list', () => {
-  assert.match(html, /<p class="grp">Press<\/p>\s*<nav class="views" aria-label="Press screens">\s*<a href="#coverage" data-view="coverage">Coverage<\/a>/);
+test('Media and visibility holds Coverage, with its form and list', () => {
+  assert.match(html, /<p class="grp">Media and visibility<\/p>\s*<nav class="views" aria-label="Media and visibility">[\s\S]*?<a href="#coverage" data-view="coverage">Coverage<\/a>/);
   assert.match(html, /<form id="coverage-form"[\s\S]*name="outlet"[\s\S]*name="title"[\s\S]*name="url" type="url"[\s\S]*name="date" type="date"[\s\S]*name="type"/);
   assert.match(html, /<ul id="coverage-list"/);
 });
 
-test('the Crisis room sits in its own sidebar group with its parts', () => {
-  assert.match(html, /<p class="grp">If something goes wrong<\/p>\s*<nav class="views" aria-label="Crisis screens">\s*<a href="#crisis" data-view="crisis">Crisis room<\/a>/);
+test('the Crisis room sits under Reputation with its parts', () => {
+  assert.match(html, /<p class="grp">Reputation<\/p>\s*<nav class="views" aria-label="Reputation">\s*<a href="#crisis" data-view="crisis">Crisis room<\/a>/);
   for (const id of ['crisis-start-form', 'crisis-open', 'crisis-steps', 'crisis-facts-form', 'crisis-log-form', 'crisis-log', 'crisis-close-form',
     'statement-form', 'statement-list', 'tell-form', 'tell-list', 'crisis-past', 'today-paused']) assert.match(html, new RegExp(`id="${id}"`), id);
 });
@@ -82,9 +82,15 @@ test('Margot has her own chat screen at the bottom of the sidebar', () => {
 });
 
 test('your research terms have their own screen, marked private', () => {
-  assert.match(html, /<nav class="views" aria-label="Research">\s*<a href="#terms" data-view="terms">Your terms<\/a>/);
+  assert.match(html, /<nav class="views" aria-label="Strategy">[\s\S]*?<a href="#terms" data-view="terms">Your terms<\/a>/);
   const view = html.slice(html.indexOf('<section id="view-terms"'));
   assert.match(view, /<input id="terms-search"/);
   assert.match(view, /<ul id="terms-list"/);
   assert.match(view, /private research/i);
+});
+
+test('the sidebar is grouped like the 15-component plan', () => {
+  const groups = [...html.matchAll(/<p class="grp">([^<]+)<\/p>/g)].map((m) => m[1]);
+  assert.deepEqual(groups, ['Strategy', 'Media and visibility', 'Relationships', 'Reputation', 'Margot']);
+  assert.match(html, /<section id="view-overview" data-view="overview"[\s\S]*<ul id="overview-list"/);
 });
