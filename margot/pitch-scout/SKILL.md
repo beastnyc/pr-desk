@@ -26,12 +26,23 @@ Mail mailbox that PR request digests are filed into).
    `requester`, `outlet`, `text`, `deadline` (or `deadlineText` when it couldn't read the date;
    work out `YYYY-MM-DD` yourself only if it's clear), `routes` and `looksPaid`. If there is no
    such mailbox yet, note it in the run log and carry on.
-4. Read each request and keep only real fits: a journalist, podcast host, editor or event asking
+4. Web: `node ~/Projects/pr-desk/scout/scout.mjs queries`. It prints up to 12 searches (with
+   `kind`, `brandId`, `angleId`) for podcasts taking guests, contributor calls, newsletter features
+   and roundups, calls for speakers, and awards with open entries, for live brands only. Run them
+   with your web search tool (it needs a search API key set once in OpenClaw; if it has none, note
+   it in the run log and skip this step). Open each promising result yourself. Keep a page only if
+   it is a real, current opening and the page itself says how to apply or who to contact. Use
+   `source: web`, the page's https address as `sourceUrl`, and copy the contact route from that
+   page: its form or booking link (`form` or `link`), or an email address printed on it. Never
+   guess an address from a name or a domain, never sign up or log in, and skip anything that
+   charges a fee.
+5. Read each request and keep only real fits: a journalist, podcast host, editor or event asking
    for someone like Bianca or one of her live brands. Skip anything that would announce a brand
    whose `live` is false. Skip anything that asks for money to be featured, and anything with
    `looksPaid: true`.
-5. For each fit, write a find:
-   - `source`: `bluesky` with `sourceUrl` copied exactly, or `email` with `sourceRef` copied exactly.
+6. For each fit, write a find:
+   - `source`: `bluesky` or `web` with `sourceUrl` copied exactly, or `email` with `sourceRef` copied
+     exactly.
    - `title`: what they're looking for, in a few words.
    - `request`: their words, copied, not rewritten.
    - `outlet` and `requester` if the post says them; `role`: journalist, podcast host, editor,
@@ -43,10 +54,10 @@ Mail mailbox that PR request digests are filed into).
      guess an address.
    - Optional `draftSubject` and `draftBody`: a short reply pitch in Bianca's voice. It is labelled
      "Drafted by Margot" and still needs her approval of the exact text.
-6. Keep at most 5, best first. Save the list as JSON to `/tmp/pitch-scout.json` and run
+7. Keep at most 5, best first. Save the list as JSON to `/tmp/pitch-scout.json` and run
    `node ~/Projects/pr-desk/scout/scout.mjs post /tmp/pitch-scout.json`. `duplicate` and
-   `over limit` are fine. Anything `refused` goes in the run log.
-7. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
+   `over limit` and `skipped: looks paid` are fine. Anything `refused` goes in the run log.
+8. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
 
 ## Rules
 
