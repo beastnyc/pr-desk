@@ -10,10 +10,30 @@ export const SOURCES = ['bluesky', 'email', 'web'];
 // How you reach the person: an email address, or an https page (a form, a booking link, a profile to DM).
 export const ROUTES = ['email', 'form', 'link', 'dm'];
 export const MAX_PER_DAY = 5;
+// What Margot can suggest you propose for an opening.
+export const IDEA_FORMATS = ['talk', 'workshop', 'panel', 'episode', 'essay', 'story', 'other'];
+const MAX_REQUIREMENTS = 10;
+const MAX_IDEAS = 5;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 const isHttps = (v) => { try { return new URL(v).protocol === 'https:'; } catch { return false; } };
+
+// The call's rules in short lines (deadline, format, length, who can apply).
+function cleanRequirements(v) {
+  return (Array.isArray(v) ? v : []).map((r) => text(r).slice(0, 300)).filter(Boolean).slice(0, MAX_REQUIREMENTS);
+}
+
+// Margot's suggestions for what you could offer: a format, a working title and one or two lines.
+function cleanIdeas(v) {
+  return (Array.isArray(v) ? v : []).slice(0, MAX_IDEAS).map((i) => {
+    const format = text(i?.format);
+    const title = text(i?.title).slice(0, 160);
+    if (!IDEA_FORMATS.includes(format)) throw new InputError(400, `An idea's format must be one of: ${IDEA_FORMATS.join(', ')}`);
+    if (!title) throw new InputError(400, 'An idea needs a title');
+    return { format, title, pitch: text(i?.pitch).slice(0, 600) };
+  });
+}
 
 function findOpp(data, id) {
   const o = data.opportunities.find((x) => x.id === id);
@@ -46,6 +66,8 @@ export function addOpportunity(data, body = {}, { now = () => new Date(), today,
   const deadline = text(body.deadline);
   if (deadline && !isDay(deadline)) throw new InputError(400, 'Deadline must be YYYY-MM-DD');
   const role = ROLES.includes(text(body.role)) ? text(body.role) : 'journalist';
+  const requirements = cleanRequirements(body.requirements);
+  const ideas = cleanIdeas(body.ideas);
   if (data.opportunities.some((o) => (o.sourceUrl ?? o.sourceRef) === seenKey)) throw new InputError(409, 'Already seen this one');
   if (kind === 'email') {
     const blocked = data.contacts.find((c) => c.doNotContact && c.email.toLowerCase() === value.toLowerCase());
@@ -58,7 +80,7 @@ export function addOpportunity(data, body = {}, { now = () => new Date(), today,
   const opp = {
     id: newId(), source, sourceUrl, sourceRef, title, request: text(body.request), outlet: text(body.outlet),
     requester: text(body.requester), role, brandId, angleId, whyFit: text(body.whyFit), deadline: deadline || null,
-    contact: { kind, value }, draftSubject: text(body.draftSubject), draftBody: text(body.draftBody),
+    contact: { kind, value }, requirements, ideas, draftSubject: text(body.draftSubject), draftBody: text(body.draftBody),
     status: 'new', pitchId: null, foundOn: today, createdAt: at, updatedAt: at,
   };
   data.opportunities.push(opp);
@@ -113,6 +135,16 @@ export function useOpportunity(data, id, { now = () => new Date() } = {}) {
   o.pitchId = result.pitch.id;
   o.updatedAt = now().toISOString();
   return { opportunity: o, pitch: result.pitch, warnings: result.warnings };
+}
+
+// Margot adds what the call asks for and her ideas to a find she already filed.
+export function noteOpportunity(data, id, body = {}, { now = () => new Date() } = {}) {
+  const o = findOpp(data, id);
+  if (o.status !== 'new') throw new InputError(409, `This find is already ${o.status}`);
+  if (Object.hasOwn(body, 'requirements')) o.requirements = cleanRequirements(body.requirements);
+  if (Object.hasOwn(body, 'ideas')) o.ideas = cleanIdeas(body.ideas);
+  o.updatedAt = now().toISOString();
+  return o;
 }
 
 export function dismissOpportunity(data, id, { now = () => new Date() } = {}) {

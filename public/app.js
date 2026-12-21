@@ -198,6 +198,8 @@ function safeLink(url, label) {
 const SOURCE = { bluesky: 'Bluesky request', email: 'Email digest', web: 'Web search' };
 const ROUTE = { email: 'Email', form: 'Form', link: 'Booking link', dm: 'Message' };
 
+const IDEA_LABEL = { talk: 'Talk', workshop: 'Workshop', panel: 'Panel', episode: 'Episode', essay: 'Essay', story: 'Story', other: 'Idea' };
+
 function opportunityCard(o) {
   const who = [o.requester, o.outlet].filter(Boolean).join(' · ');
   const card = el('li', { className: 'pitch opportunity' },
@@ -207,6 +209,17 @@ function opportunityCard(o) {
   if (o.whyFit) card.append(el('span', { className: 'by-margot', textContent: `Margot: ${o.whyFit}` }));
   if (o.deadline) card.append(el('span', { className: 'st', textContent: `Deadline ${shortDay(o.deadline)}` }));
   if (o.request) card.append(el('details', {}, el('summary', { textContent: 'Read the request' }), el('p', { className: 'pitch-body', textContent: o.request })));
+  if (o.requirements?.length) {
+    card.append(el('details', { open: true }, el('summary', { textContent: 'What they ask for' }),
+      el('ul', { className: 'reqs' }, ...o.requirements.map((r) => el('li', { textContent: r })))));
+  }
+  if (o.ideas?.length) {
+    card.append(el('details', { open: true }, el('summary', { textContent: 'Ideas you could propose' }),
+      el('ul', { className: 'ideas' }, ...o.ideas.map((i) => el('li', {},
+        el('span', { className: 'idea-format', textContent: IDEA_LABEL[i.format] ?? i.format }),
+        el('strong', { textContent: i.title }),
+        ...(i.pitch ? [el('span', { className: 'meta', textContent: i.pitch })] : []))))));
+  }
   const reach = o.contact.kind === 'email' ? el('span', { textContent: o.contact.value }) : safeLink(o.contact.value, 'open');
   card.append(el('span', { className: 'meta' }, `${ROUTE[o.contact.kind] ?? 'Contact'}: `, reach, ' · ', safeLink(o.sourceUrl, `Found via ${SOURCE[o.source] ?? o.source}`)));
   const use = el('button', { type: 'button', className: 'primary', textContent: o.draftSubject ? 'Use Margot\'s draft' : 'Use' });

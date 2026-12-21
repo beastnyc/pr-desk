@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addOpportunity, openOpportunities, useOpportunity, dismissOpportunity, MAX_PER_DAY } from '../opportunities.js';
+import { addOpportunity, openOpportunities, useOpportunity, dismissOpportunity, noteOpportunity, IDEA_FORMATS, MAX_PER_DAY } from '../opportunities.js';
 
 const now = () => new Date('2026-12-21T14:00:00Z');
 const opts = { now, today: '2026-12-21' };
@@ -119,4 +119,47 @@ test('a find from an email digest uses the email reference instead of a link, an
   assert.throws(() => addOpportunity(data, find(2, email), opts), { status: 409 });
   assert.throws(() => addOpportunity(data, find(3, { source: 'email', sourceUrl: '', sourceRef: '' }), opts), { status: 400 });
   assert.throws(() => addOpportunity(data, find(4, { source: 'web', sourceUrl: '', sourceRef: 'email:<x>#1' }), opts), { status: 400 });
+});
+
+const extras = {
+  requirements: ['Online, 30 minutes', 'Abstract up to 300 words', ' ', 'Speakers must be autistic'],
+  ideas: [
+    { format: 'talk', title: 'Learning in public with an AuDHD brain', pitch: 'Why half-built work is worth sharing.' },
+    { format: 'workshop', title: 'Build a personal site by hand in 60 minutes', pitch: 'Everyone leaves with a live page.' },
+  ],
+};
+
+test('a find can carry its requirements and Margot\'s ideas for what you could propose', () => {
+  const data = world();
+  const o = addOpportunity(data, find(1, extras), opts);
+  assert.deepEqual(o.requirements, ['Online, 30 minutes', 'Abstract up to 300 words', 'Speakers must be autistic']);
+  assert.equal(o.ideas.length, 2);
+  assert.deepEqual(o.ideas[0], { format: 'talk', title: 'Learning in public with an AuDHD brain', pitch: 'Why half-built work is worth sharing.' });
+  const plain = addOpportunity(data, find(2), opts);
+  assert.deepEqual(plain.requirements, []);
+  assert.deepEqual(plain.ideas, []);
+});
+
+test('ideas need a known format and a title; lists are capped', () => {
+  assert.ok(IDEA_FORMATS.includes('talk') && IDEA_FORMATS.includes('workshop') && IDEA_FORMATS.includes('episode'));
+  assert.throws(() => addOpportunity(world(), find(1, { ideas: [{ format: 'interpretive dance', title: 'x' }] }), opts), { status: 400 });
+  assert.throws(() => addOpportunity(world(), find(1, { ideas: [{ format: 'talk', title: '' }] }), opts), { status: 400 });
+  const many = addOpportunity(world(), find(1, {
+    requirements: Array.from({ length: 20 }, (_, i) => `Rule ${i}`),
+    ideas: Array.from({ length: 9 }, (_, i) => ({ format: 'talk', title: `Idea ${i}` })),
+  }), opts);
+  assert.equal(many.requirements.length, 10);
+  assert.equal(many.ideas.length, 5);
+});
+
+test('Margot can add requirements and ideas to a find she already filed, until you act on it', () => {
+  const data = world();
+  const o = addOpportunity(data, find(1), opts);
+  const noted = noteOpportunity(data, o.id, extras, { now });
+  assert.equal(noted.requirements.length, 3);
+  assert.equal(noted.ideas.length, 2);
+  assert.equal(noted.request, o.request, 'other fields are left alone');
+  dismissOpportunity(data, o.id, { now });
+  assert.throws(() => noteOpportunity(data, o.id, extras, { now }), { status: 409 });
+  assert.throws(() => noteOpportunity(data, 'nope', extras, { now }), { status: 404 });
 });

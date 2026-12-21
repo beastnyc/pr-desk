@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from '../server.js';
 import { createStore } from '../store.js';
-import { context, postFinds, readState, writeState } from '../scout/scout.mjs';
+import { context, noteFinds, openFinds, postFinds, readState, writeState } from '../scout/scout.mjs';
 
 async function withDesk(fn) {
   const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-scout-')) });
@@ -44,4 +44,22 @@ test('the run state starts a day back and moves forward when recorded', async ()
   await writeState(file, now);
   assert.equal((await readState(file)).toISOString(), now.toISOString());
   assert.match(await readFile(file, 'utf8'), /lastRun/);
+});
+
+test('finds lists the open finds still missing requirements or ideas, and note fills them in', async () => {
+  await withDesk(async (base) => {
+    const me = await json(base, '/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' });
+    const find = (n, extra = {}) => ({ source: 'web', sourceUrl: `https://example.com/cfp-${n}`, title: `Call ${n}`, brandId: me.id, contact: { kind: 'form', value: 'https://example.com/apply' }, ...extra });
+    await postFinds({ deskUrl: base, key: 'k', finds: [find(1), find(2, { requirements: ['Online'], ideas: [{ format: 'talk', title: 'T' }] })] });
+    const open = await openFinds({ deskUrl: base });
+    assert.deepEqual(open.map((o) => [o.title, o.needsNotes]), [['Call 1', true], ['Call 2', false]]);
+    assert.equal(open[0].sourceUrl, 'https://example.com/cfp-1');
+    const report = await noteFinds({ deskUrl: base, key: 'k', notes: [
+      { id: open[0].id, requirements: ['Abstract 300 words'], ideas: [{ format: 'workshop', title: 'Hand-written HTML' }] },
+      { id: 'nope', requirements: [] },
+    ] });
+    assert.deepEqual(report.map((r) => r.result), ['noted', 'refused: No opportunity with that id']);
+    const after = await openFinds({ deskUrl: base });
+    assert.equal(after[0].needsNotes, false);
+  });
 });

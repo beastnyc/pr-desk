@@ -7,6 +7,8 @@
 //   node scout/scout.mjs queries            -> web searches for Margot to run (podcasts, contributor calls,
 //                                             features, speaking, awards), for live brands only
 //   node scout/scout.mjs post finds.json    -> sends Margot's finds to PR Desk (at most 5 a day are kept)
+//   node scout/scout.mjs finds              -> open finds, marked needsNotes if requirements or ideas are missing
+//   node scout/scout.mjs note notes.json    -> adds requirements and ideas to finds already filed
 //   node scout/scout.mjs done               -> records this run, so tomorrow starts here
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -62,6 +64,27 @@ export async function postFinds({ deskUrl, key, finds }) {
   return report;
 }
 
+export async function openFinds({ deskUrl }) {
+  return (await getJson(`${deskUrl}/api/opportunities`)).map((o) => ({
+    id: o.id, title: o.title, brand: o.brand?.name ?? null, angle: o.angle, sourceUrl: o.sourceUrl, sourceRef: o.sourceRef,
+    request: o.request, deadline: o.deadline, needsNotes: !(o.requirements?.length && o.ideas?.length),
+  }));
+}
+
+export async function noteFinds({ deskUrl, key, notes }) {
+  const report = [];
+  for (const { id, ...fields } of notes) {
+    const res = await fetch(`${deskUrl}/api/margot/opportunities/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify(fields),
+    });
+    const body = await res.json().catch(() => ({}));
+    report.push({ id, result: res.ok ? 'noted' : `refused: ${body.error ?? res.status}` });
+  }
+  return report;
+}
+
 export async function readState(file, now = new Date()) {
   try {
     return new Date(JSON.parse(await readFile(file, 'utf8')).lastRun);
@@ -104,11 +127,16 @@ async function main([cmd, arg]) {
     if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
     const { keep, held } = screenFinds(JSON.parse(await readFile(arg, 'utf8')));
     out = [...await postFinds({ deskUrl, key: env.PR_DESK_MARGOT_KEY, finds: keep }), ...held];
+  } else if (cmd === 'finds') {
+    out = await openFinds({ deskUrl });
+  } else if (cmd === 'note') {
+    if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
+    out = await noteFinds({ deskUrl, key: env.PR_DESK_MARGOT_KEY, notes: JSON.parse(await readFile(arg, 'utf8')) });
   } else if (cmd === 'done') {
     await writeState(STATE);
     out = { recorded: STATE };
   } else {
-    console.error('Usage: scout.mjs context | requests | digests [file] | queries | post <finds.json> | done');
+    console.error('Usage: scout.mjs context | requests | digests [file] | queries | post <finds.json> | finds | note <notes.json> | done');
     process.exit(2);
   }
   console.log(JSON.stringify(out, null, 2));
