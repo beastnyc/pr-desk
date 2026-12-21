@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'stories', 'board', 'work', 'coverage', 'deck', 'contacts', 'mentions', 'crisis', 'margot']);
+  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'stories', 'board', 'work', 'events', 'coverage', 'deck', 'contacts', 'mentions', 'crisis', 'margot']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -134,4 +134,12 @@ test('Story bank sits under Strategy after Your terms, with its list, form and a
   assert.match(view, /<ul id="story-list"/);
   assert.match(view, /<a id="publishing-desk-link"/);
   assert.match(view, /<form id="story-form"[\s\S]*name="title"[\s\S]*<textarea name="story"[\s\S]*name="brandId"[\s\S]*name="angleId"[\s\S]*name="terms"/);
+});
+
+test('Events sits under Media and visibility after Work, and Today has event follow-ups', () => {
+  assert.match(html, /<a href="#work" data-view="work">Work<\/a>\s*<a href="#events" data-view="events">Events<\/a>/);
+  const view = html.slice(html.indexOf('<section id="view-events"'), html.indexOf('</section>', html.indexOf('<section id="view-events"')));
+  assert.match(view, /<ul id="event-list"/);
+  assert.match(view, /<form id="event-form"[\s\S]*name="title"[\s\S]*name="date" type="date"[\s\S]*name="role"[\s\S]*name="place"[\s\S]*name="url" type="url"/);
+  assert.match(html, /<ul id="today-events" class="today-list">/);
 });

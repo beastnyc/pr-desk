@@ -1,6 +1,7 @@
 import { InputError } from './errors.js';
 import { addDays, addWorkingDays, isDay } from './dates.js';
 import { decoratePitch, findPitch } from './pitches.js';
+import { eventFollowUpsDue } from './events.js';
 
 export { addWorkingDays };
 
@@ -37,5 +38,6 @@ export function todayOf(data, { today, brandId } = {}) {
     noReplyDue: crisis ? [] : out(mine.filter((p) => due(p) && p.followUps >= 1).sort(byDay)),
     readyToSend: out(mine.filter((p) => p.status === 'ready').sort(recent)),
     repliesWaiting: out(mine.filter((p) => p.status === 'replied').sort(recent)),
+    eventFollowUps: crisis ? [] : eventFollowUpsDue(data, { today, brandId }),
   };
 }

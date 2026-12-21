@@ -435,3 +435,22 @@ test('story bank: you add, list and pick stories for the deck; Margot\'s key can
     assert.ok(deck.body.slides.some((x) => x.kind === 'stories'));
   });
 });
+
+test('events: you add, edit and follow up; Today lists follow-ups; Margot\'s key cannot change events', async () => {
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-ev-')) });
+  const server = createServer({ store, margotKey: 'k', now: () => new Date('2026-12-21T15:00:00Z') });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const e = await call(base, 'POST', '/api/events', { title: 'Meetup', date: '2026-12-10', role: 'attendee' });
+    assert.equal(e.status, 201);
+    assert.equal((await bearer(base, '/api/events', 'k', { title: 'x', date: '2027-01-01', role: 'host' })).status, 403);
+    assert.equal((await bearer(base, `/api/events/${e.body.id}`, 'k', { status: 'cancelled' }, 'PATCH')).status, 403);
+    const list = await call(base, 'GET', '/api/events');
+    assert.deepEqual(list.body.map((x) => x.state), ['done']);
+    assert.deepEqual((await call(base, 'GET', '/api/today')).body.eventFollowUps.map((x) => x.title), ['Meetup']);
+    assert.equal((await call(base, 'POST', `/api/events/${e.body.id}/followed-up`)).status, 200);
+    assert.deepEqual((await call(base, 'GET', '/api/today')).body.eventFollowUps, []);
+    assert.equal((await call(base, 'PATCH', `/api/events/${e.body.id}`, { place: 'Brooklyn' })).body.place, 'Brooklyn');
+  } finally { await new Promise((r) => server.close(r)); }
+});

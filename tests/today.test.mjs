@@ -94,3 +94,18 @@ test('Today cards carry the contact\'s links', () => {
   assert.deepEqual(todayOf(data, { today: '2026-12-28' }).followUpsDue[0].contact.links, ['https://example.com/form']);
   assert.ok(p);
 });
+
+test('event follow-ups land in Today once the date comes, until you follow up; a crisis pauses them', async () => {
+  const { addEvent, markEventFollowedUp } = await import('../events.js');
+  const data = { brands: [{ id: 'b1', name: 'B', status: 'live' }], pitches: [], contacts: [], crises: [] };
+  const o = { now: () => new Date('2026-12-01T12:00:00Z'), newId: () => `ev${Math.random()}` };
+  const due = addEvent(data, { title: 'Panel', date: '2026-12-10', role: 'panelist', brandId: 'b1' }, o);
+  addEvent(data, { title: 'Not yet', date: '2026-12-30', role: 'speaker' }, o);
+  assert.deepEqual(todayOf(data, { today: '2026-12-21' }).eventFollowUps.map((e) => e.title), ['Panel']);
+  assert.deepEqual(todayOf(data, { today: '2026-12-21', brandId: 'zzz' }).eventFollowUps, []);
+  data.crises.push({ id: 'c', status: 'open', title: 'x' });
+  assert.deepEqual(todayOf(data, { today: '2026-12-21' }).eventFollowUps, []);
+  data.crises = [];
+  markEventFollowedUp(data, due.id, o);
+  assert.deepEqual(todayOf(data, { today: '2026-12-21' }).eventFollowUps, []);
+});

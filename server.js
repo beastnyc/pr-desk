@@ -23,6 +23,7 @@ import { overviewOf } from './overview.js';
 import { saveStrategy, strategyOf } from './strategy.js';
 import { addWork, editWork, listWork } from './work.js';
 import { addStory, editStory, listStories } from './stories.js';
+import { addEvent, editEvent, listEvents, markEventFollowedUp } from './events.js';
 import { addMention, editMention, listMentions, reputationOf, saveReputationCheck, saveWatch, watchOf } from './mentions.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
@@ -258,6 +259,24 @@ export function createServer({
       if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change work items');
       const body = await readJson(req);
       return send(res, 200, await mutate((data) => editWork(data, workItem[1], body, { now })));
+    }
+    if (pathname === '/api/events') {
+      if (req.method === 'GET') {
+        const today = now().toLocaleDateString('en-CA');
+        return send(res, 200, listEvents(await store.load(), { today, brandId: searchParams.get('brand') || undefined }));
+      }
+      if (req.method === 'POST') {
+        if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot add events; her speaking finds can become events when you choose');
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addEvent(data, body, { now })));
+      }
+    }
+    const eventItem = pathname.match(/^\/api\/events\/([\w-]+)(\/followed-up)?$/);
+    if (eventItem && (req.method === 'PATCH' || (req.method === 'POST' && eventItem[2]))) {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change events');
+      if (eventItem[2]) return send(res, 200, await mutate((data) => markEventFollowedUp(data, eventItem[1], { now })));
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editEvent(data, eventItem[1], body, { now })));
     }
     if (pathname === '/api/stories') {
       if (req.method === 'GET') return send(res, 200, listStories(await store.load(), { brandId: searchParams.get('brand') || undefined }));
