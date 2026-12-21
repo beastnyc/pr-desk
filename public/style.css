@@ -292,3 +292,9 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .pitch details.edit form{display:grid;gap:8px;margin-top:8px}
 .pitch details.edit label{display:grid;gap:4px;font-size:13px}
 .pitch details.edit textarea{font:inherit;resize:vertical}
+.today-head{margin:22px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.today-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.today-list .hint{grid-column:1/-1}
+.pitch .actions button, .pitch .actions .button { flex: 1 1 auto; white-space: nowrap; overflow-wrap: normal; }
+.pitch .actions .sent-on { flex-basis: 100%; }
+.pitch .actions .sent-on input { flex: 1; }

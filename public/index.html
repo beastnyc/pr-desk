@@ -17,6 +17,7 @@
     <a class="new-post" href="#board" id="new-pitch-link">+ New pitch</a>
     <p class="grp">Pitching</p>
     <nav class="views" aria-label="Screens">
+      <a href="#today" data-view="today">Today</a>
       <a href="#board" data-view="board">Pitch board</a>
       <a href="#contacts" data-view="contacts">Contacts</a>
       <a href="#angles" data-view="angles">Brands and angles</a>
@@ -24,7 +25,22 @@
   </aside>
   <main>
     <p id="error" role="alert" hidden></p>
-    <section id="view-board" data-view="board">
+    <section id="view-today" data-view="today">
+      <div class="toolbar">
+        <h2>Today</h2>
+        <span id="today-date" class="pillar"></span>
+      </div>
+      <h3 class="today-head">Follow-ups due</h3>
+      <ul id="today-follow-ups" class="today-list"></ul>
+      <h3 class="today-head">Ready to send</h3>
+      <ul id="today-ready" class="today-list"></ul>
+      <h3 class="today-head">Replies waiting on you</h3>
+      <ul id="today-replies" class="today-list"></ul>
+      <h3 class="today-head">No answer after your follow-up</h3>
+      <ul id="today-no-reply" class="today-list"></ul>
+    </section>
+
+    <section id="view-board" data-view="board" hidden>
       <div class="toolbar">
         <h2>Pitches</h2>
         <span id="board-brand" class="pillar"></span>

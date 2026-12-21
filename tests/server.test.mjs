@@ -173,3 +173,26 @@ test('with no Margot key set, her endpoint is switched off', async () => {
     assert.equal(r.status, 503);
   });
 });
+
+test('GET /api/today lists follow-ups due on the Mini\'s date, and followed-up records the one follow-up', async () => {
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-today-')) });
+  const server = createServer({ store, now: () => new Date('2026-12-28T15:00:00Z') });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const brand = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal' })).body;
+    const contact = (await call(base, 'POST', '/api/contacts', { name: 'Sam', role: 'journalist', email: 'sam@example.com' })).body;
+    const { pitch } = (await call(base, 'POST', '/api/pitches', { contactId: contact.id, brandId: brand.id, subject: 'S', body: 'B' })).body;
+    await call(base, 'POST', `/api/pitches/${pitch.id}/approve`);
+    await call(base, 'POST', `/api/pitches/${pitch.id}/status`, { status: 'sent', sentOn: '2026-12-18' });
+    const today = (await call(base, 'GET', '/api/today')).body;
+    assert.equal(today.today, '2026-12-28');
+    assert.deepEqual(today.followUpsDue.map((p) => p.id), [pitch.id]);
+    assert.equal((await call(base, 'GET', `/api/today?brand=nope`)).body.followUpsDue.length, 0);
+    const done = await call(base, 'POST', `/api/pitches/${pitch.id}/followed-up`, { on: '2026-12-28' });
+    assert.equal(done.status, 200);
+    assert.equal(done.body.followUpOn, '2027-01-04');
+    assert.equal((await call(base, 'POST', `/api/pitches/${pitch.id}/followed-up`, { on: '2026-12-28' })).status, 409);
+    assert.equal((await call(base, 'GET', '/api/today')).body.followUpsDue.length, 0);
+  } finally { await new Promise((r) => server.close(r)); }
+});

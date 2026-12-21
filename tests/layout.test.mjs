@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['board', 'contacts', 'angles']);
+  assert.deepEqual(links, ['today', 'board', 'contacts', 'angles']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -42,4 +42,12 @@ test('the sidebar has a brand switcher above the screens', () => {
 test('one function switches screens', () => {
   assert.equal((js.match(/^function showView\(/gm) ?? []).length, 1);
   assert.doesNotMatch(js, /function showTab\(/);
+});
+
+test('Today is the first screen and opens by default', () => {
+  assert.match(html, /<nav class="views"[^>]*>\s*<a href="#today" data-view="today">Today<\/a>/);
+  assert.match(html, /<section id="view-today" data-view="today">/);
+  assert.match(html, /<section id="view-board" data-view="board" hidden>/);
+  assert.match(js, /VIEWS\.includes\(hash\) \? hash : 'today'/);
+  for (const id of ['today-follow-ups', 'today-no-reply', 'today-ready', 'today-replies']) assert.match(html, new RegExp(`id="${id}"`));
 });
