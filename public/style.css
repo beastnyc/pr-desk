@@ -156,3 +156,21 @@ details .cut, details .site, details .idea { background: var(--bg); }
 .contact.dnc { opacity: .75; }
 details#add-contact { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .contact a { color: var(--ink); text-decoration-color: var(--mochi-strong); text-underline-offset: 3px; }
+
+/* PR Desk: tabs, board, pitches */
+.tabs { display: flex; gap: 6px; }
+.tabs a { padding: 6px 14px; border-radius: 999px; color: var(--muted); font-weight: 700; text-decoration: none; }
+.tabs a.active { background: var(--me); color: var(--me-ink); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px; }
+#board { display: grid; gap: 14px; margin: 12px 0; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); align-items: start; }
+.column h3 { margin: 0 0 8px; }
+.column ul, #angle-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pitch { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
+.pitch .kind { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pitch.ready { border-color: var(--mochi-strong); }
+.pitch.booked { background: var(--mochi); }
+.pitch-body { white-space: pre-wrap; font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+a.button { display: inline-block; padding: 8px 14px; border-radius: 12px; background: var(--me); color: var(--me-ink); font-weight: 700; text-decoration: none; }
+details#new-pitch, details#angles { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.sent-on { display: flex; align-items: center; gap: 6px; font-size: 14px; }
