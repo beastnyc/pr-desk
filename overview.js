@@ -10,7 +10,7 @@ export const COMPONENTS = [
   { n: 4, key: 'publicity', name: 'Publicity', view: 'today' },
   { n: 5, key: 'reputation', name: 'Reputation management', view: 'mentions' },
   { n: 6, key: 'thought', name: 'Thought leadership', view: 'work' },
-  { n: 7, key: 'content', name: 'Content and storytelling', coming: 'a story bank of your stories, tagged to brands and angles' },
+  { n: 7, key: 'content', name: 'Content and storytelling', view: 'stories' },
   { n: 8, key: 'digital', name: 'Digital and social PR', view: 'work' },
   { n: 9, key: 'creators', name: 'Influencer and creator relations', view: 'work' },
   { n: 10, key: 'community', name: 'Community relations', view: 'work' },
@@ -60,8 +60,10 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
     rep.newFromMargot ? `${rep.newFromMargot} new from Margot` : null,
     rep.checkDue ? 'quarterly check due' : 'checked this quarter',
   ].filter(Boolean).join(' · ');
+  const stories = mine(data.stories);
   const live = {
     reputation,
+    content: stories.length ? `${count(stories.length, 'story', 'stories')} · ${stories.filter((s) => s.inDeck).length} in the deck` : 'No stories banked yet',
     strategy,
     digital: `${workOf('digital')} · posts live in Publishing Desk`,
     creators: `${people('creators', 'creator')} · ${workOf('creators')}`,

@@ -420,3 +420,18 @@ test('mentions: you log and edit; Margot files with her key but cannot edit, mar
     assert.equal(crises.body.open ?? null, null);
   });
 });
+
+test('story bank: you add, list and pick stories for the deck; Margot\'s key cannot change them', async () => {
+  await withKeyServer('k', async (base) => {
+    const me = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' })).body;
+    const s = await call(base, 'POST', '/api/stories', { title: 'Tea cookies', story: 'We made tea cookies.', brandId: me.id });
+    assert.equal(s.status, 201);
+    assert.equal((await call(base, 'POST', '/api/stories', { title: 'x' })).status, 400);
+    assert.equal((await bearer(base, '/api/stories', 'k', { title: 'x', story: 'y' })).status, 403);
+    assert.equal((await bearer(base, `/api/stories/${s.body.id}`, 'k', { inDeck: true }, 'PATCH')).status, 403);
+    assert.equal((await call(base, 'PATCH', `/api/stories/${s.body.id}`, { inDeck: true })).body.inDeck, true);
+    assert.deepEqual((await call(base, 'GET', `/api/stories?brand=${me.id}`)).body.map((x) => x.title), ['Tea cookies']);
+    const deck = await call(base, 'GET', `/api/deck?brand=${me.id}`);
+    assert.ok(deck.body.slides.some((x) => x.kind === 'stories'));
+  });
+});

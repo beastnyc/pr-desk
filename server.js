@@ -22,6 +22,7 @@ import { createTerms } from './terms.js';
 import { overviewOf } from './overview.js';
 import { saveStrategy, strategyOf } from './strategy.js';
 import { addWork, editWork, listWork } from './work.js';
+import { addStory, editStory, listStories } from './stories.js';
 import { addMention, editMention, listMentions, reputationOf, saveReputationCheck, saveWatch, watchOf } from './mentions.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
@@ -257,6 +258,21 @@ export function createServer({
       if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change work items');
       const body = await readJson(req);
       return send(res, 200, await mutate((data) => editWork(data, workItem[1], body, { now })));
+    }
+    if (pathname === '/api/stories') {
+      if (req.method === 'GET') return send(res, 200, listStories(await store.load(), { brandId: searchParams.get('brand') || undefined }));
+      if (req.method === 'POST') {
+        // Your stories are in your words: Margot can suggest them in chat, not write them here.
+        if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot add to your story bank');
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addStory(data, body, { now })));
+      }
+    }
+    const storyItem = pathname.match(/^\/api\/stories\/([\w-]+)$/);
+    if (storyItem && req.method === 'PATCH') {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change your stories');
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editStory(data, storyItem[1], body, { now })));
     }
     if (pathname === '/api/mentions') {
       if (req.method === 'GET') {

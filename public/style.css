@@ -370,3 +370,6 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .mention.negative { border-left-color: var(--danger); }
 #reputation-check { margin: 12px 0 16px; }
 #reputation-check h2 { margin: 0 0 6px; }
+
+/* Story bank: keep the teller's line breaks. */
+.story-text { white-space: pre-line; margin: 4px 0; }

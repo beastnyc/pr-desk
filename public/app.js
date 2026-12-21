@@ -315,6 +315,8 @@ function renderSlides(d) {
     if (s.kind === 'angles') return slide('angles', el('h2', { textContent: 'Story angles' }), el('div', { className: 'slide-cols' },
       ...s.angles.map((a) => el('div', {}, el('h3', { textContent: a.title }), ...(a.hook ? [el('p', { textContent: a.hook })] : []),
         ...(a.proofPoints.length ? [el('ul', {}, ...a.proofPoints.map((p) => el('li', { textContent: p })))] : [])))));
+    if (s.kind === 'stories') return slide('stories', el('h2', { textContent: 'Stories' }), el('div', { className: 'slide-cols' },
+      ...s.stories.map((st) => el('div', {}, el('h3', { textContent: st.title }), el('p', { className: 'story-text', textContent: st.story })))));
     if (s.kind === 'seen') return slide('seen', el('h2', { textContent: 'As seen in' }), el('ul', { className: 'seen-list' },
       ...s.items.map((c) => el('li', {}, el('strong', { textContent: c.outlet }), ` ${c.title}`))));
     return slide('contact', el('h2', { textContent: 'Get in touch' }),
@@ -507,6 +509,7 @@ async function load() {
     await loadStrategy();
     await loadWork();
     await loadMentions();
+    await loadStories();
     renderAngles();
     contactFilters();
   } catch (err) { showError(err.message); }
@@ -532,7 +535,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions(), loadStories()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -881,6 +884,65 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
+// Publishing Desk runs beside PR Desk on the Mini: tailnet 8453 -> 8452, local 5195 -> 5194.
+function publishingDeskUrl() {
+  const port = { 8453: 8452, 5195: 5194 }[location.port] ?? 8452;
+  return `${location.protocol}//${location.hostname}:${port}/`;
+}
+
+function storyCard(s) {
+  const brand = brands.find((b) => b.id === s.brandId);
+  const angle = angles.find((a) => a.id === s.angleId);
+  const card = el('li', { className: 'pitch story' },
+    el('span', { className: 'kind', textContent: [brand?.name ?? 'No brand', angle?.title].filter(Boolean).join(' · ') }),
+    el('strong', { textContent: s.title }),
+    el('p', { className: 'story-text', textContent: s.story }));
+  if (s.terms.length) card.append(el('span', { className: 'meta', textContent: `Uses your term: ${s.terms.join(', ')}` }));
+  if (brand?.status === 'live') {
+    const box = el('input', { type: 'checkbox', checked: s.inDeck });
+    box.addEventListener('change', async () => {
+      try { await api('PATCH', `/api/stories/${s.id}`, { inDeck: box.checked }); await loadStories(); await loadOverview(); await loadDeck(); } catch (err) { showError(err.message); }
+    });
+    card.append(el('label', { className: 'inline meta' }, box, ` In the ${brand.name} deck`));
+  }
+  return card;
+}
+
+async function loadStories() {
+  const brandId = $('brand-switch').value;
+  const items = await api('GET', `/api/stories${brandId ? `?brand=${encodeURIComponent(brandId)}` : ''}`);
+  $('story-list').replaceChildren(...(items.length ? items.map(storyCard) : [el('li', { className: 'hint', textContent: 'No stories yet. Start with one you tell often.' })]));
+  $('publishing-desk-link').href = publishingDeskUrl();
+  const f = $('story-form').elements;
+  const keep = f.brandId.value || brandId;
+  f.brandId.replaceChildren(el('option', { value: '', textContent: 'No brand' }), ...brands.map((b) => el('option', { value: b.id, textContent: b.name })));
+  f.brandId.value = keep;
+  renderStoryAngles();
+}
+
+function renderStoryAngles() {
+  const f = $('story-form').elements;
+  const keep = f.angleId.value;
+  f.angleId.replaceChildren(el('option', { value: '', textContent: 'No angle' }),
+    ...angles.filter((a) => a.brandId === f.brandId.value).map((a) => el('option', { value: a.id, textContent: a.title })));
+  if ([...f.angleId.options].some((o) => o.value === keep)) f.angleId.value = keep;
+}
+
+$('story-form').elements.brandId.addEventListener('change', renderStoryAngles);
+
+$('story-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const f = new FormData(form);
+  try {
+    await api('POST', '/api/stories', { title: f.get('title'), story: f.get('story'), brandId: f.get('brandId'), angleId: f.get('angleId'), terms: split(f.get('terms')) });
+    form.reset();
+    $('add-story').open = false;
+    await loadStories();
+    await loadOverview();
+  } catch (err) { showError(err.message); }
+});
+
 const FEEL = { positive: 'Positive', neutral: 'Neutral', negative: 'Negative' };
 
 function mentionCard(m) {
@@ -971,7 +1033,7 @@ $('reputation-check').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['overview', 'today', 'strategy', 'work', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'terms', 'margot'];
+const VIEWS = ['overview', 'today', 'strategy', 'stories', 'work', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

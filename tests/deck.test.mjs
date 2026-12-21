@@ -56,3 +56,17 @@ test('contact uses the brand\'s press email, else its website', () => {
   data.brands[0].pressEmail = 'press@biancaeast.com';
   assert.equal(deckOf(data, 'b1').slides.at(-1).email, 'press@biancaeast.com');
 });
+
+test('stories go in the deck only when picked, only this brand\'s, at most three, after the angles', () => {
+  const data = world();
+  data.stories = [
+    { id: 's1', brandId: 'b1', title: 'Tea cookies', story: 'We made tea cookies.', inDeck: true, createdAt: '1' },
+    { id: 's2', brandId: 'b1', title: 'Not picked', story: 'x', inDeck: false, createdAt: '2' },
+    { id: 's3', brandId: 'b2', title: 'Other brand', story: 'x', inDeck: true, createdAt: '3' },
+  ];
+  const d = deckOf(data, 'b1');
+  assert.deepEqual(d.slides.map((s) => s.kind), ['cover', 'about', 'angles', 'stories', 'seen', 'contact']);
+  assert.deepEqual(d.slides[3].stories, [{ title: 'Tea cookies', story: 'We made tea cookies.' }]);
+  data.stories[0].inDeck = false;
+  assert.ok(!deckOf(data, 'b1').slides.some((s) => s.kind === 'stories'));
+});
