@@ -66,6 +66,26 @@ async function move(id, status, sentOn) {
   try { await api('POST', `/api/pitches/${id}/status`, body); await load(); } catch (err) { showError(err.message); }
 }
 
+const EDITABLE_STATUSES = ['idea', 'draft', 'ready'];
+
+function editForm(p) {
+  const subject = el('input', { name: 'subject', value: p.subject ?? '', ariaLabel: 'Subject' });
+  const body = el('textarea', { name: 'body', rows: 8, value: p.body ?? '', ariaLabel: 'Pitch text' });
+  const save = el('button', { type: 'submit', className: 'primary', textContent: 'Save changes' });
+  const form = el('form', { className: 'edit-pitch' },
+    el('label', {}, 'Subject', subject),
+    el('label', {}, 'Pitch', body),
+    ...(p.status === 'ready' ? [el('p', { className: 'hint', textContent: 'Saving changes moves it back to Draft, so you approve the new text again.' })] : []),
+    save);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    save.disabled = true;
+    try { await api('PATCH', `/api/pitches/${p.id}`, { subject: subject.value, body: body.value }); await load(); }
+    catch (err) { showError(err.message); save.disabled = false; }
+  });
+  return el('details', { className: 'edit' }, el('summary', { textContent: 'Edit text' }), form);
+}
+
 function pitchCard(p) {
   const who = p.contact ? [p.contact.name, p.contact.outlet].filter(Boolean).join(' · ') : 'Unknown contact';
   const card = el('li', { className: `pitch ${p.status}` },
@@ -80,6 +100,7 @@ function pitchCard(p) {
   if (p.status === 'ready') card.append(el('span', { className: 'st', textContent: `Approved ${p.approvedAt?.slice(0, 10) ?? ''}`.trim() }));
   if (p.sentAt) card.append(el('span', { className: 'meta', textContent: `Sent ${p.sentAt.slice(0, 10)}` }));
   if (p.body) card.append(el('details', {}, el('summary', { textContent: 'Read pitch' }), el('p', { className: 'pitch-body', textContent: p.body })));
+  if (EDITABLE_STATUSES.includes(p.status)) card.append(editForm(p));
   const row = el('div', { className: 'actions' });
   if (p.status === 'draft') {
     const approve = el('button', { type: 'button', className: 'primary', textContent: 'Approve this text' });
