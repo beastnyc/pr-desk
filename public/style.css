@@ -345,3 +345,4 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .chat-form textarea { width: 100%; }
 .chat-form button { justify-self: end; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.chat-msg button { margin-top: 8px; padding: 6px 12px; font-size: 13px; }

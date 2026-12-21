@@ -590,10 +590,14 @@ $('pitch-form').addEventListener('submit', async (event) => {
   const form = event.target;
   const f = new FormData(form);
   try {
-    await api('POST', '/api/pitches', {
+    const fields = {
       contactId: f.get('contactId'), brandId: f.get('brandId'), angleId: f.get('angleId'),
       subject: f.get('subject'), body: f.get('body'),
-    });
+    };
+    // Started from a Margot reply: saved as her draft, so it shows as hers and needs your approval.
+    if (form.dataset.fromChat) await api('POST', '/api/chat/pitch', { ...fields, messageId: form.dataset.fromChat });
+    else await api('POST', '/api/pitches', fields);
+    delete form.dataset.fromChat;
     form.reset();
     $('pitch-warnings').replaceChildren();
     $('new-pitch').open = false;
@@ -618,6 +622,21 @@ $('angle-form').addEventListener('submit', async (event) => {
 function chatBubble(m) {
   const li = el('li', { className: `chat-msg from-${m.from === 'margot' ? 'margot' : 'you'}` });
   li.append(el('span', { className: 'meta', textContent: m.from === 'margot' ? 'Margot' : 'You' }), el('p', { textContent: m.text }));
+  if (m.from === 'margot' && m.id) {
+    // Opens New pitch with her words in it. Saved, it is her labelled draft and still needs your approval.
+    const use = el('button', { type: 'button', className: 'small', textContent: 'Make a pitch from this' });
+    use.addEventListener('click', () => {
+      const form = $('pitch-form');
+      form.reset();
+      form.dataset.fromChat = m.id;
+      form.elements.body.value = m.text;
+      if ($('brand-switch').value) form.elements.brandId.value = $('brand-switch').value;
+      location.hash = '#board';
+      $('new-pitch').open = true;
+      form.elements.contactId.focus();
+    });
+    li.append(use);
+  }
   return li;
 }
 
@@ -642,7 +661,7 @@ $('chat-form').addEventListener('submit', async (event) => {
   button.textContent = 'Margot is thinking…';
   $('chat-error').hidden = true;
   try {
-    const { messages } = await api('POST', '/api/chat', { text });
+    const { messages } = await api('POST', '/api/chat', { text, brandId: $('brand-switch').value });
     if ($('chat-log').querySelector('.hint')) $('chat-log').replaceChildren();
     $('chat-log').append(...messages.map(chatBubble));
     form.reset();
@@ -669,6 +688,6 @@ function showView() {
   for (const a of document.querySelectorAll('#sidebar nav a')) a.classList.toggle('on', a.dataset.view === view);
 }
 window.addEventListener('hashchange', showView);
-$('new-pitch-link').addEventListener('click', () => { $('new-pitch').open = true; });
+$('new-pitch-link').addEventListener('click', () => { delete $('pitch-form').dataset.fromChat; $('new-pitch').open = true; });
 showView();
 load();

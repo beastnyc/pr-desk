@@ -296,3 +296,30 @@ test('GET and POST /api/chat talk to Margot through the server', async () => {
     assert.deepEqual(sent, ['hi']);
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('POST /api/chat passes the picked brand as context, and /api/chat/pitch makes a Margot draft', async () => {
+  const seen = [];
+  const history = [{ id: 'm9', from: 'margot', text: 'Dear Sam, here is an idea.', at: '2026-12-21T19:00:05.000Z' }];
+  const chat = {
+    history: async () => ({ ready: true, messages: history }),
+    send: async (text, opts) => { seen.push(opts.context); return { messages: [] }; },
+  };
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-srv-')) });
+  const server = createServer({ store, chat, margotKey: 'mk' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (url, body, headers = {}) => fetch(base + url, { method: 'POST', headers, body: JSON.stringify(body) });
+  try {
+    const brand = await (await post('/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' })).json();
+    const contact = await (await post('/api/contacts', { name: 'Sam', email: 'sam@a.example', role: 'podcast host' })).json();
+    await post('/api/chat', { text: 'hi', brandId: brand.id });
+    assert.match(seen[0], /Bianca East \(personal, live\)/);
+    const res = await post('/api/chat/pitch', { messageId: history[0].id, contactId: contact.id, brandId: brand.id, subject: 'Idea' });
+    assert.equal(res.status, 201);
+    const { pitch } = await res.json();
+    assert.equal(pitch.draftedBy, 'margot');
+    assert.equal(pitch.body, 'Dear Sam, here is an idea.');
+    const approve = await post(`/api/pitches/${pitch.id}/approve`, {}, { authorization: 'Bearer mk' });
+    assert.equal(approve.status, 403, 'her key still cannot approve it');
+  } finally { await new Promise((r) => server.close(r)); }
+});
