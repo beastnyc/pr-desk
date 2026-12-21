@@ -234,3 +234,33 @@ test('coverage API: add, list newest first, edit', async () => {
     assert.equal((await call(base, 'POST', '/api/coverage', { outlet: 'x' })).status, 400);
   });
 });
+
+test('crisis room API: open, log, statements with approval, Margot drafts only, close', async () => {
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-crisis-')) });
+  const server = createServer({ store, margotKey: 'k-9' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const margot = (url, body) => fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer k-9' }, body: JSON.stringify(body ?? {}) })
+    .then(async (r) => ({ status: r.status, body: await r.json() }));
+  try {
+    const c = (await call(base, 'POST', '/api/crises', { title: 'Bad week' })).body;
+    assert.equal((await call(base, 'POST', '/api/crises', { title: 'Two' })).status, 409);
+    assert.equal((await call(base, 'PATCH', `/api/crises/${c.id}`, { facts: 'F', steps: { pause: true } })).body.steps.pause, true);
+    assert.equal((await call(base, 'POST', `/api/crises/${c.id}/log`, { kind: 'note', text: 'n' })).status, 200);
+    const drafted = await margot('/api/margot/statements', { title: 'Holding', text: 'We are looking into it.' });
+    assert.equal(drafted.status, 201);
+    assert.equal(drafted.body.draftedBy, 'margot');
+    assert.equal((await margot(`/api/statements/${drafted.body.id}/approve`)).status, 403);
+    assert.equal((await call(base, 'POST', `/api/statements/${drafted.body.id}/use`, { crisisId: c.id })).status, 409);
+    assert.equal((await call(base, 'POST', `/api/statements/${drafted.body.id}/approve`)).body.status, 'approved');
+    assert.equal((await call(base, 'POST', `/api/statements/${drafted.body.id}/use`, { crisisId: c.id })).body.log.at(-1).kind, 'statement');
+    const person = (await call(base, 'POST', '/api/tell-first', { name: 'Mom', how: 'call' })).body;
+    assert.equal((await call(base, 'DELETE', `/api/tell-first/${person.id}`)).status, 200);
+    assert.equal((await call(base, 'GET', '/api/today')).body.paused.title, 'Bad week');
+    assert.equal((await call(base, 'POST', `/api/crises/${c.id}/close`, { review: 'r' })).body.status, 'closed');
+    const view = (await call(base, 'GET', '/api/crisis')).body;
+    assert.equal(view.open, null);
+    assert.equal(view.closed.length, 1);
+    assert.equal(view.statements.length, 1);
+  } finally { await new Promise((r) => server.close(r)); }
+});

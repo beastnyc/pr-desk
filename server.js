@@ -8,6 +8,10 @@ import { addAngle, editAngle } from './angles.js';
 import { addBrand, editBrand } from './brands.js';
 import { markFollowedUp, todayOf } from './today.js';
 import { addCoverage, editCoverage, listCoverage } from './coverage.js';
+import {
+  addMargotStatement, addStatement, addTellFirst, approveStatement, closeCrisis, crisisView, editStatement,
+  logEntry, openCrisis, removeTellFirst, updateCrisis, useStatement,
+} from './crisis.js';
 import { addOpportunity, dismissOpportunity, openOpportunities, useOpportunity } from './opportunities.js';
 import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -113,6 +117,52 @@ export function createServer({
       if (opp[2] === 'use') return send(res, 201, await mutate((data) => useOpportunity(data, opp[1], { now })));
       return send(res, 200, await mutate((data) => dismissOpportunity(data, opp[1], { now })));
     }
+    // Crisis room
+    if (pathname === '/api/crisis' && req.method === 'GET') return send(res, 200, crisisView(await store.load()));
+    if (pathname === '/api/crises' && req.method === 'POST') {
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => openCrisis(data, body, { now })));
+    }
+    const crisis = pathname.match(/^\/api\/crises\/([\w-]+)(?:\/(log|close))?$/);
+    if (crisis && req.method === 'PATCH' && !crisis[2]) {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => updateCrisis(data, crisis[1], body, { now })));
+    }
+    if (crisis && req.method === 'POST' && crisis[2]) {
+      const body = await readJson(req);
+      const fn = crisis[2] === 'log' ? logEntry : closeCrisis;
+      return send(res, 200, await mutate((data) => fn(data, crisis[1], body, { now })));
+    }
+    if (pathname === '/api/statements' && req.method === 'POST') {
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => addStatement(data, body, { now })));
+    }
+    if (pathname === '/api/margot/statements' && req.method === 'POST') {
+      if (!margotKey) throw new InputError(503, 'Margot key is not set on this server');
+      if (!keyMatches(bearerOf(req), margotKey)) throw new InputError(401, 'Wrong or missing Margot key');
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => addMargotStatement(data, body, { now })));
+    }
+    const stmt = pathname.match(/^\/api\/statements\/([\w-]+)(?:\/(approve|use))?$/);
+    if (stmt && req.method === 'PATCH' && !stmt[2]) {
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editStatement(data, stmt[1], body, { now })));
+    }
+    if (stmt && req.method === 'POST' && stmt[2] === 'approve') {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot approve statements');
+      return send(res, 200, await mutate((data) => approveStatement(data, stmt[1], { now })));
+    }
+    if (stmt && req.method === 'POST' && stmt[2] === 'use') {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot use statements');
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => useStatement(data, stmt[1], body, { now })));
+    }
+    if (pathname === '/api/tell-first' && req.method === 'POST') {
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => addTellFirst(data, body, { now })));
+    }
+    const tell = pathname.match(/^\/api\/tell-first\/([\w-]+)$/);
+    if (tell && req.method === 'DELETE') return send(res, 200, await mutate((data) => removeTellFirst(data, tell[1])));
     if (pathname === '/api/coverage') {
       if (req.method === 'GET') return send(res, 200, listCoverage(await store.load(), { brandId: searchParams.get('brand') || undefined }));
       if (req.method === 'POST') {

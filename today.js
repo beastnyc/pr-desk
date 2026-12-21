@@ -23,6 +23,8 @@ export function markFollowedUp(data, id, body = {}, { now = () => new Date() } =
 }
 
 export function todayOf(data, { today, brandId } = {}) {
+  // While a crisis is open, follow-up nudges stop.
+  const crisis = (data.crises ?? []).find((c) => c.status === 'open');
   const mine = data.pitches.filter((p) => !brandId || p.brandId === brandId);
   const due = (p) => p.status === 'sent' && p.followUpOn && p.followUpOn <= today;
   const byDay = (a, b) => (a.followUpOn ?? '').localeCompare(b.followUpOn ?? '');
@@ -30,8 +32,9 @@ export function todayOf(data, { today, brandId } = {}) {
   const out = (list) => list.map((p) => decoratePitch(data, p));
   return {
     today,
-    followUpsDue: out(mine.filter((p) => due(p) && !(p.followUps >= 1)).sort(byDay)),
-    noReplyDue: out(mine.filter((p) => due(p) && p.followUps >= 1).sort(byDay)),
+    paused: crisis ? { id: crisis.id, title: crisis.title } : null,
+    followUpsDue: crisis ? [] : out(mine.filter((p) => due(p) && !(p.followUps >= 1)).sort(byDay)),
+    noReplyDue: crisis ? [] : out(mine.filter((p) => due(p) && p.followUps >= 1).sort(byDay)),
     readyToSend: out(mine.filter((p) => p.status === 'ready').sort(recent)),
     repliesWaiting: out(mine.filter((p) => p.status === 'replied').sort(recent)),
   };

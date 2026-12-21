@@ -8,7 +8,7 @@ const count = (re) => (src.match(re) ?? []).length;
 // Guards against a handler being wired up inside another handler, which made every
 // later save run twice (found 2026-12-21: adding a contact re-registered the pitch form).
 test('each form and control is wired up exactly once, at the top level', () => {
-  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form']) {
+  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form']) {
     const re = new RegExp(`^\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'gm');
     const all = new RegExp(`\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'g');
     assert.equal(count(all), count(re), `${id}: a listener is registered somewhere other than the top level`);
@@ -75,4 +75,22 @@ test('coverage saves once, reloads, and booked pitches offer Log coverage', () =
   assert.match(src, /api\('POST', '\/api\/coverage'/);
   assert.match(src, /'Log coverage'/);
   assert.match(src, /await loadCoverage\(\);/);
+});
+
+test('the Crisis room loads its state, approves statements by hand, and Today shows the pause', () => {
+  assert.equal(count(/^async function loadCrisis\(/gm), 1);
+  assert.match(src, /api\('GET', '\/api\/crisis'\)/);
+  assert.match(src, /\/approve`\)/);
+  assert.match(src, /'Approve these words'/);
+  assert.match(src, /'Use in this crisis'/);
+  assert.match(src, /\$\('today-paused'\)\.hidden = !t\.paused;/);
+  assert.match(src, /await loadCrisis\(\);/);
+  for (const f of ['crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form']) {
+    assert.equal(count(new RegExp(`^\\$\\('${f}'\\)\\.addEventListener\\('submit'`, 'gm')), 1, f);
+  }
+});
+
+test('reloading the Crisis room keeps facts you are still typing', () => {
+  assert.match(src, /if \(facts\.value === facts\.dataset\.loaded\) facts\.value = crisis\.facts;/);
+  assert.match(src, /facts\.dataset\.loaded = crisis\.facts;/);
 });
