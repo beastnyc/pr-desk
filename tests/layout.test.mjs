@@ -49,5 +49,5 @@ test('Today is the first screen and opens by default', () => {
   assert.match(html, /<section id="view-today" data-view="today">/);
   assert.match(html, /<section id="view-board" data-view="board" hidden>/);
   assert.match(js, /VIEWS\.includes\(hash\) \? hash : 'today'/);
-  for (const id of ['today-follow-ups', 'today-no-reply', 'today-ready', 'today-replies']) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ['today-opportunities', 'today-follow-ups', 'today-no-reply', 'today-ready', 'today-replies']) assert.match(html, new RegExp(`id="${id}"`));
 });

@@ -7,6 +7,7 @@ import { InputError } from './errors.js';
 import { addAngle, editAngle } from './angles.js';
 import { addBrand, editBrand } from './brands.js';
 import { markFollowedUp, todayOf } from './today.js';
+import { addOpportunity, dismissOpportunity, openOpportunities, useOpportunity } from './opportunities.js';
 import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
@@ -94,6 +95,23 @@ export function createServer({
       const body = await readJson(req);
       return send(res, 201, await mutate((data) => addMargotDraft(data, body, { now })));
     }
+    const localDay = () => now().toLocaleDateString('en-CA');
+    if (pathname === '/api/margot/opportunities' && req.method === 'POST') {
+      if (!margotKey) throw new InputError(503, 'Margot key is not set on this server');
+      if (!keyMatches(bearerOf(req), margotKey)) throw new InputError(401, 'Wrong or missing Margot key');
+      const body = await readJson(req);
+      return send(res, 201, await mutate((data) => addOpportunity(data, body, { now, today: localDay() })));
+    }
+    if (pathname === '/api/opportunities' && req.method === 'GET') {
+      return send(res, 200, openOpportunities(await store.load(), { today: localDay(), brandId: searchParams.get('brand') || undefined }));
+    }
+    const opp = pathname.match(/^\/api\/opportunities\/([\w-]+)\/(use|dismiss)$/);
+    if (opp && req.method === 'POST') {
+      // Deciding is yours: Margot finds, you choose.
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot decide on her own finds');
+      if (opp[2] === 'use') return send(res, 201, await mutate((data) => useOpportunity(data, opp[1], { now })));
+      return send(res, 200, await mutate((data) => dismissOpportunity(data, opp[1], { now })));
+    }
     if (pathname === '/api/board' && req.method === 'GET') {
       return send(res, 200, boardOf(await store.load(), { brandId: searchParams.get('brand') || undefined }));
     }
@@ -148,7 +166,7 @@ export function createServer({
   async function health(res) {
     const data = await store.load();
     const counts = Object.fromEntries(
-      ['brands', 'contacts', 'angles', 'pitches', 'coverage'].map((k) => [k, data[k].length]),
+      ['brands', 'contacts', 'angles', 'pitches', 'coverage', 'opportunities'].map((k) => [k, data[k].length]),
     );
     send(res, 200, { ok: true, counts });
   }

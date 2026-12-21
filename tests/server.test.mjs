@@ -18,7 +18,7 @@ test('GET /health says ok and counts each record type', async () => {
   await withServer(async (base) => {
     const res = await fetch(`${base}/health`);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, counts: { brands: 0, contacts: 0, angles: 0, pitches: 0, coverage: 0 } });
+    assert.deepEqual(await res.json(), { ok: true, counts: { brands: 0, contacts: 0, angles: 0, pitches: 0, coverage: 0, opportunities: 0 } });
   });
 });
 
@@ -194,5 +194,31 @@ test('GET /api/today lists follow-ups due on the Mini\'s date, and followed-up r
     assert.equal(done.body.followUpOn, '2027-01-04');
     assert.equal((await call(base, 'POST', `/api/pitches/${pitch.id}/followed-up`, { on: '2026-12-28' })).status, 409);
     assert.equal((await call(base, 'GET', '/api/today')).body.followUpsDue.length, 0);
+  } finally { await new Promise((r) => server.close(r)); }
+});
+
+test('Margot files finds with her key; you Use or Dismiss them; Margot cannot Use', async () => {
+  const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-opp-')) });
+  const server = createServer({ store, margotKey: 'k-123', now: () => new Date('2026-12-21T15:00:00Z') });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const margot = (url, body) => fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer k-123' }, body: JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, body: await r.json() }));
+  try {
+    const brand = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal' })).body;
+    const find = (n) => ({ source: 'web', sourceUrl: `https://example.com/call-${n}`, title: `Guests wanted ${n}`, brandId: brand.id, contact: { kind: 'form', value: 'https://example.com/apply' } });
+    assert.equal((await call(base, 'POST', '/api/margot/opportunities', find(1))).status, 401);
+    const filed = await margot('/api/margot/opportunities', find(1));
+    assert.equal(filed.status, 201);
+    await margot('/api/margot/opportunities', find(2));
+    const open = (await call(base, 'GET', '/api/opportunities')).body;
+    assert.equal(open.length, 2);
+    assert.equal((await margot(`/api/opportunities/${filed.body.id}/use`, {})).status, 403);
+    const used = await call(base, 'POST', `/api/opportunities/${filed.body.id}/use`);
+    assert.equal(used.status, 201);
+    assert.equal(used.body.pitch.status, 'idea');
+    assert.equal((await call(base, 'POST', `/api/opportunities/${open[1].id}/dismiss`)).status, 200);
+    assert.equal((await call(base, 'GET', '/api/opportunities')).body.length, 0);
+    assert.equal((await call(base, 'GET', '/health')).body.counts.opportunities, 2);
   } finally { await new Promise((r) => server.close(r)); }
 });

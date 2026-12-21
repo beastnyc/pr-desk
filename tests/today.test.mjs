@@ -86,3 +86,11 @@ test('Today lists ready pitches and replies waiting, filtered by brand', () => {
   const mine = todayOf(data, { today: '2026-12-28', brandId: 'b1' });
   assert.deepEqual([mine.readyToSend.length, mine.repliesWaiting.length], [0, 1]);
 });
+
+test('Today cards carry the contact\'s links', () => {
+  const data = world();
+  data.contacts[0].links = ['https://example.com/form'];
+  const p = sentPitch(data, '2026-12-18');
+  assert.deepEqual(todayOf(data, { today: '2026-12-28' }).followUpsDue[0].contact.links, ['https://example.com/form']);
+  assert.ok(p);
+});
