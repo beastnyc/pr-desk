@@ -8,6 +8,7 @@ import { addAngle, editAngle } from './angles.js';
 import { addBrand, editBrand } from './brands.js';
 import { markFollowedUp, todayOf } from './today.js';
 import { addCoverage, editCoverage, listCoverage } from './coverage.js';
+import { deckOf } from './deck.js';
 import {
   addMargotStatement, addStatement, addTellFirst, approveStatement, closeCrisis, crisisView, editStatement,
   logEntry, openCrisis, removeTellFirst, updateCrisis, useStatement,
@@ -116,6 +117,10 @@ export function createServer({
       if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot decide on her own finds');
       if (opp[2] === 'use') return send(res, 201, await mutate((data) => useOpportunity(data, opp[1], { now })));
       return send(res, 200, await mutate((data) => dismissOpportunity(data, opp[1], { now })));
+    }
+    if (pathname === '/api/deck' && req.method === 'GET') {
+      const angleIds = (searchParams.get('angles') ?? '').split(',').filter(Boolean);
+      return send(res, 200, deckOf(await store.load(), searchParams.get('brand') ?? '', { angleIds }));
     }
     // Crisis room
     if (pathname === '/api/crisis' && req.method === 'GET') return send(res, 200, crisisView(await store.load()));

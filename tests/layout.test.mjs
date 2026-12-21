@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['today', 'board', 'contacts', 'angles', 'coverage', 'crisis']);
+  assert.deepEqual(links, ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -62,4 +62,13 @@ test('the Crisis room sits in its own sidebar group with its parts', () => {
   assert.match(html, /<p class="grp">If something goes wrong<\/p>\s*<nav class="views" aria-label="Crisis screens">\s*<a href="#crisis" data-view="crisis">Crisis room<\/a>/);
   for (const id of ['crisis-start-form', 'crisis-open', 'crisis-steps', 'crisis-facts-form', 'crisis-log-form', 'crisis-log', 'crisis-close-form',
     'statement-form', 'statement-list', 'tell-form', 'tell-list', 'crisis-past', 'today-paused']) assert.match(html, new RegExp(`id="${id}"`), id);
+});
+
+test('Pitch deck sits under Press and prints one slide per landscape page with no app chrome', () => {
+  assert.match(html, /<a href="#coverage" data-view="coverage">Coverage<\/a>\s*<a href="#deck" data-view="deck">Pitch deck<\/a>/);
+  for (const id of ['deck-brand', 'deck-angles', 'deck-print', 'deck-slides']) assert.match(html, new RegExp(`id="${id}"`), id);
+  const print = css.match(/@media print \{[\s\S]*?\n\}/)[0];
+  assert.match(print, /#sidebar[^{]*\{[^}]*display: none/);
+  assert.match(print, /\.slide \{[^}]*break-after: page/);
+  assert.match(css, /@page \{[^}]*size: landscape/);
 });

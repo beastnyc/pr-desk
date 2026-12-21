@@ -269,6 +269,56 @@ function startCoverage(p) {
   location.hash = '#coverage';
 }
 
+const deckPicks = new Map(); // brand id -> chosen angle ids, in order
+
+function slide(kind, ...children) {
+  return el('section', { className: `slide slide-${kind}` }, ...children);
+}
+
+function renderSlides(d) {
+  return d.slides.map((s) => {
+    if (s.kind === 'cover') return slide('cover', el('p', { className: 'slide-kicker', textContent: 'Media kit' }), el('h1', { textContent: s.title }),
+      ...(s.oneLine ? [el('p', { className: 'slide-lead', textContent: s.oneLine })] : []), ...(s.url ? [el('p', { textContent: s.url.replace(/^https:\/\//, '') })] : []));
+    if (s.kind === 'about') return slide('about', el('h2', { textContent: 'About' }), el('p', { className: 'slide-lead', textContent: s.bio }));
+    if (s.kind === 'angles') return slide('angles', el('h2', { textContent: 'Story angles' }), el('div', { className: 'slide-cols' },
+      ...s.angles.map((a) => el('div', {}, el('h3', { textContent: a.title }), ...(a.hook ? [el('p', { textContent: a.hook })] : []),
+        ...(a.proofPoints.length ? [el('ul', {}, ...a.proofPoints.map((p) => el('li', { textContent: p })))] : [])))));
+    if (s.kind === 'seen') return slide('seen', el('h2', { textContent: 'As seen in' }), el('ul', { className: 'seen-list' },
+      ...s.items.map((c) => el('li', {}, el('strong', { textContent: c.outlet }), ` ${c.title}`))));
+    return slide('contact', el('h2', { textContent: 'Get in touch' }),
+      ...(s.email ? [el('p', { className: 'slide-lead', textContent: s.email })] : []), ...(s.url ? [el('p', { textContent: s.url.replace(/^https:\/\//, '') })] : []));
+  });
+}
+
+async function loadDeck() {
+  const live = brands.filter((b) => b.status === 'live');
+  fill($('deck-brand'), live, (b) => b.name);
+  const brandId = $('deck-brand').value;
+  if (!brandId) {
+    $('deck-angles').replaceChildren();
+    $('deck-slides').replaceChildren(el('p', { className: 'hint', textContent: 'No live brands yet. Set a brand to Live under Brands and angles to make its deck.' }));
+    $('deck-print').disabled = true;
+    return;
+  }
+  $('deck-print').disabled = false;
+  // No saved picks means "use the first three"; an emptied list means "no angles".
+  const saved = deckPicks.get(brandId);
+  const picks = saved ? (saved.length ? saved : ['none']) : [];
+  const d = await api('GET', `/api/deck?brand=${encodeURIComponent(brandId)}&angles=${picks.map(encodeURIComponent).join(',')}`);
+  const shown = new Set(d.slides.find((s) => s.kind === 'angles')?.angles.map((a) => a.id) ?? []);
+  $('deck-angles').replaceChildren(el('legend', { textContent: 'Story angles in this deck' }), ...d.available.map((a) => {
+    const box = el('input', { type: 'checkbox', checked: shown.has(a.id) });
+    box.addEventListener('change', () => {
+      const now = [...shown].filter((id) => id !== a.id);
+      if (box.checked) now.push(a.id);
+      deckPicks.set(brandId, now.slice(0, 3));
+      loadDeck().catch((err) => showError(err.message));
+    });
+    return el('label', { className: 'inline' }, box, ` ${a.title}`);
+  }));
+  $('deck-slides').replaceChildren(...renderSlides(d));
+}
+
 let crisis = null;
 const LOG_LABEL = { opened: 'Started', 'press-question': 'Press question', response: 'What I said', note: 'Note', statement: 'Statement used', told: 'Told', closed: 'Closed' };
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -418,6 +468,7 @@ async function load() {
     await loadToday();
     await loadCoverage();
     await loadCrisis();
+    await loadDeck();
     renderAngles();
     $('contact-list').replaceChildren(...(contacts.length
       ? contacts.map(contactCard)
@@ -480,6 +531,9 @@ $('coverage-form').addEventListener('submit', async (event) => {
     await load();
   } catch (err) { showError(err.message); }
 });
+
+$('deck-brand').addEventListener('change', () => loadDeck().catch((err) => showError(err.message)));
+$('deck-print').addEventListener('click', () => window.print());
 
 $('crisis-start-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -560,7 +614,7 @@ $('angle-form').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'crisis'];
+const VIEWS = ['today', 'board', 'contacts', 'angles', 'coverage', 'deck', 'crisis'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';

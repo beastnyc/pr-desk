@@ -264,3 +264,16 @@ test('crisis room API: open, log, statements with approval, Margot drafts only, 
     assert.equal(view.statements.length, 1);
   } finally { await new Promise((r) => server.close(r)); }
 });
+
+test('GET /api/deck builds a deck for a live brand and refuses others', async () => {
+  await withServer(async (base) => {
+    const live = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' })).body;
+    const soon = (await call(base, 'POST', '/api/brands', { name: 'My Hyperfix', kind: 'project', status: 'launching soon' })).body;
+    const a = (await call(base, 'POST', '/api/angles', { brandId: live.id, title: 'A' })).body;
+    const b = (await call(base, 'POST', '/api/angles', { brandId: live.id, title: 'B' })).body;
+    const deck = await call(base, 'GET', `/api/deck?brand=${live.id}&angles=${b.id},${a.id}`);
+    assert.equal(deck.status, 200);
+    assert.deepEqual(deck.body.slides.find((s) => s.kind === 'angles').angles.map((x) => x.title), ['B', 'A']);
+    assert.equal((await call(base, 'GET', `/api/deck?brand=${soon.id}`)).status, 409);
+  });
+});

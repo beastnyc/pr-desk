@@ -25,6 +25,7 @@
     <p class="grp">Press</p>
     <nav class="views" aria-label="Press screens">
       <a href="#coverage" data-view="coverage">Coverage</a>
+      <a href="#deck" data-view="deck">Pitch deck</a>
     </nav>
     <p class="grp">If something goes wrong</p>
     <nav class="views" aria-label="Crisis screens">
@@ -159,6 +160,16 @@
           <button type="submit" class="primary">Save coverage</button>
         </form>
       </details>
+    </section>
+    <section id="view-deck" data-view="deck" hidden>
+      <div class="toolbar deck-tools">
+        <h2>Pitch deck</h2>
+        <label>Brand <select id="deck-brand"></select></label>
+        <button type="button" id="deck-print" class="primary">Print or save as PDF</button>
+      </div>
+      <p class="hint deck-tools">Only live brands get a deck. Pick up to three story angles; the rest comes from the brand and its coverage.</p>
+      <fieldset id="deck-angles" class="deck-tools"></fieldset>
+      <div id="deck-slides" class="deck"></div>
     </section>
     <section id="view-crisis" data-view="crisis" hidden>
       <h2>Crisis room</h2>
