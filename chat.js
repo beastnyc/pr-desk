@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 
 // Talking to Margot from inside PR Desk. Messages go to the OpenClaw gateway on this
@@ -24,6 +25,7 @@ export function createChat({
   now = () => new Date(),
   keep = 200,
   timeoutMs = 120_000,
+  newId = randomUUID,
 } = {}) {
   const file = path.join(dir, 'chat.json');
 
@@ -77,7 +79,7 @@ export function createChat({
       const system = context ? `${SYSTEM_RULES}\n\n${context}` : SYSTEM_RULES;
       const reply = await ask(text, system);
       const at = now().toISOString();
-      const added = [{ from: 'you', text, at }, { from: 'margot', text: reply, at: now().toISOString() }];
+      const added = [{ id: newId(), from: 'you', text, at }, { id: newId(), from: 'margot', text: reply, at: now().toISOString() }];
       await write([...(await read()), ...added].slice(-keep));
       return { messages: added };
     });

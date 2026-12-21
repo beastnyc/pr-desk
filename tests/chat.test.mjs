@@ -23,6 +23,7 @@ test('a message goes to Margot on the gateway, and both sides are saved', async 
   const out = await chat.send('Any podcasts for me?');
   assert.deepEqual(out.messages.map((x) => [x.from, x.text]), [['you', 'Any podcasts for me?'], ['margot', 'Try the IndieWeb podcast.']]);
   const call = m.calls[0];
+  assert.ok(out.messages[0].id && out.messages[1].id && out.messages[0].id !== out.messages[1].id, 'each message has its own id');
   assert.equal(call.url, 'http://127.0.0.1:18789/v1/chat/completions');
   assert.equal(call.init.headers.authorization, 'Bearer gw');
   assert.equal(call.body.model, 'openclaw/strategist');

@@ -110,3 +110,14 @@ test("the chat shows Margot's words as text, never as HTML, and keeps the messag
   assert.match(handler.slice(0, 1200), /catch[\s\S]*chat-error/);
   assert.match(handler.slice(0, 1200), /reset\(\)/, 'the box is cleared only after a reply arrives');
 });
+
+test('chat sends the picked brand, and a Margot reply can start a pitch labelled hers', () => {
+  const handler = src.slice(src.indexOf("$('chat-form').addEventListener"));
+  assert.match(handler.slice(0, 900), /api\('POST', '\/api\/chat', \{ text, brandId: \$\('brand-switch'\)\.value \}\)/);
+  const bubble = src.slice(src.indexOf('function chatBubble('), src.indexOf('function scrollChat('));
+  assert.match(bubble, /Make a pitch from this/);
+  assert.match(bubble, /fromChat = m\.id/);
+  const pitch = src.slice(src.indexOf("$('pitch-form').addEventListener('submit'"), src.indexOf("$('angle-form').addEventListener"));
+  assert.match(pitch, /form\.dataset\.fromChat[\s\S]*'\/api\/chat\/pitch'/);
+  assert.match(pitch, /delete form\.dataset\.fromChat/);
+});

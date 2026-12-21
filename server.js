@@ -17,6 +17,7 @@ import { addOpportunity, dismissOpportunity, openOpportunities, useOpportunity }
 import { addMargotDraft, addPitch, approvePitch, boardOf, editPitch, setStatus, undoStatus } from './pitches.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createChat } from './chat.js';
+import { chatContext, pitchFromChat } from './chat-context.js';
 
 const PUBLIC = new URL('./public/', import.meta.url);
 const STATIC = {
@@ -220,8 +221,15 @@ export function createServer({
       if (req.method === 'GET') return send(res, 200, await chat.history());
       if (req.method === 'POST') {
         const body = await readJson(req);
-        return send(res, 200, await chat.send(body.text));
+        const today = now().toLocaleDateString('en-CA');
+        const context = chatContext(await store.load(), { brandId: body.brandId || undefined, today });
+        return send(res, 200, await chat.send(body.text, { context }));
       }
+    }
+    if (pathname === '/api/chat/pitch' && req.method === 'POST') {
+      const body = await readJson(req);
+      const { messages } = await chat.history();
+      return send(res, 201, await mutate((data) => pitchFromChat(data, messages, body, { now })));
     }
     if (pathname === '/api/contacts') {
       if (req.method === 'GET') {
