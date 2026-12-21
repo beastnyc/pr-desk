@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// Margot's pitch scout helper. It gathers raw requests; Margot judges the fit and writes the finds.
+//   node scout/scout.mjs context            -> Bianca's brands and story angles, to match against
+//   node scout/scout.mjs requests           -> new #journorequest-style posts on Bluesky since the last run
+//   node scout/scout.mjs post finds.json    -> sends Margot's finds to PR Desk (at most 5 a day are kept)
+//   node scout/scout.mjs done               -> records this run, so tomorrow starts here
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fromBluesky } from './requests.mjs';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function getJson(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  return res.json();
+}
+
+export async function context({ deskUrl }) {
+  const [brands, angles] = await Promise.all([getJson(`${deskUrl}/api/brands`), getJson(`${deskUrl}/api/angles`)]);
+  return {
+    brands: brands.map((b) => ({
+      id: b.id, name: b.name, kind: b.kind, status: b.status, live: b.status === 'live', oneLine: b.oneLine, url: b.url,
+      angles: angles.filter((a) => a.brandId === b.id).map((a) => ({ id: a.id, title: a.title, hook: a.hook })),
+    })),
+  };
+}
+
+const RESULT = { 201: 'added', 409: 'duplicate', 429: 'over limit' };
+
+export async function postFinds({ deskUrl, key, finds }) {
+  const report = [];
+  for (const find of finds) {
+    const res = await fetch(`${deskUrl}/api/margot/opportunities`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify(find),
+    });
+    const body = await res.json().catch(() => ({}));
+    const known = res.status === 409 && /already seen/i.test(body.error ?? '') ? 'duplicate' : null;
+    const result = res.status === 409 && !known ? `refused: ${body.error}` : RESULT[res.status];
+    report.push({ title: find.title, result: result ?? `refused: ${body.error ?? res.status}` });
+  }
+  return report;
+}
+
+export async function readState(file, now = new Date()) {
+  try {
+    return new Date(JSON.parse(await readFile(file, 'utf8')).lastRun);
+  } catch (err) {
+    if (err.code === 'ENOENT') return new Date(now.getTime() - DAY_MS);
+    throw err;
+  }
+}
+
+export async function writeState(file, now = new Date()) {
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(`${file}.tmp`, JSON.stringify({ lastRun: now.toISOString() }) + '\n');
+  await rename(`${file}.tmp`, file);
+}
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const STATE = process.env.PITCH_SCOUT_STATE ?? path.join(ROOT, 'data', 'scout-state.json');
+
+async function main([cmd, arg]) {
+  const env = process.env;
+  const deskUrl = env.PR_DESK_URL ?? 'http://127.0.0.1:5195';
+  let out;
+  if (cmd === 'context') {
+    out = await context({ deskUrl });
+  } else if (cmd === 'requests') {
+    out = await fromBluesky({
+      base: env.BLUESKY_SEARCH_URL ?? 'https://public.api.bsky.app',
+      since: await readState(STATE),
+      tags: (env.BLUESKY_REQUEST_TAGS ?? 'journorequest,prrequest,mediarequest').split(',').map((t) => t.trim()).filter(Boolean),
+      login: { handle: env.BLUESKY_HANDLE, appPassword: env.BLUESKY_APP_PASSWORD },
+    });
+  } else if (cmd === 'post') {
+    if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
+    out = await postFinds({ deskUrl, key: env.PR_DESK_MARGOT_KEY, finds: JSON.parse(await readFile(arg, 'utf8')) });
+  } else if (cmd === 'done') {
+    await writeState(STATE);
+    out = { recorded: STATE };
+  } else {
+    console.error('Usage: scout.mjs context | requests | post <finds.json> | done');
+    process.exit(2);
+  }
+  console.log(JSON.stringify(out, null, 2));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).catch((err) => { console.error(err.message); process.exit(1); });
+}
