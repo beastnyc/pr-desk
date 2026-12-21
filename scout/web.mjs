@@ -17,8 +17,9 @@ export function webQueries(context, { year = new Date().getFullYear() } = {}) {
   const out = [];
   for (const brand of context.brands.filter((b) => b.live)) {
     const topics = brand.angles.length
-      ? brand.angles.map((a) => ({ angleId: a.id, topic: `"${a.hook || a.title}"` }))
-      : [{ angleId: null, topic: `"${brand.oneLine || brand.name}"` }];
+      // Short words, not an exact phrase: a whole pitch hook in quotes matches nothing.
+      ? brand.angles.map((a) => ({ angleId: a.id, topic: a.title }))
+      : [{ angleId: null, topic: brand.name }];
     for (const kind of KINDS) {
       for (const { angleId, topic } of topics) out.push({ brandId: brand.id, angleId, kind, query: TEMPLATES[kind](topic, year) });
     }

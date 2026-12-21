@@ -38,3 +38,22 @@ test('prices in a normal request, like a gift guide budget, are not mistaken for
   const { keep } = screenFinds([{ source: 'email', title: 'Holiday gift guide', request: 'Looking for handmade gifts under $50 for our gift guide.' }]);
   assert.equal(keep.length, 1);
 });
+
+test('web queries search an angle by its short title, not a long hook in quotes', () => {
+  const qs = webQueries({ brands: [
+    { id: 'b1', name: 'Bianca East', live: true, oneLine: 'Field notes from a lifelong amateur', angles: [
+      { id: 'a1', title: 'Learning in public', hook: 'Why learning in public, and showing the half-built parts, beats waiting until you are an expert' },
+    ] },
+  ] }, { year: 2027 });
+  assert.ok(qs.length > 0);
+  for (const q of qs) {
+    assert.ok(!q.query.includes('half-built'), `long hook leaked into: ${q.query}`);
+    assert.ok(q.query.includes('learning in public') || q.query.includes('Learning in public'), q.query);
+    assert.ok(!q.query.includes('"Learning in public"'), `title should not be an exact phrase: ${q.query}`);
+  }
+});
+
+test('a brand with no angles is searched by its name, not its one-line in quotes', () => {
+  const qs = webQueries({ brands: [{ id: 'b1', name: 'My Hyperfix', live: true, oneLine: 'Claim an address, write HTML by hand in the browser, and your site is live', angles: [] }] }, { year: 2027 });
+  for (const q of qs) assert.ok(q.query.includes('My Hyperfix') && !q.query.includes('Claim an address'), q.query);
+});
