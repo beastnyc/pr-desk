@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Neurodiversity Celebration Week",
+    "start": "2027-03-15", "end": "2027-03-21", "kind": "awareness", "brands": ["Bianca East"],
+    "sourceUrl": "https://awareness-days.co.uk/awareness-day/neurodiversity-celebration-week/2027-03-15",
+    "notes": "Fits learning in public and AuDHD and multipotentiality. Print has passed; podcasts by Jan 18."
+  },
+  {
+    "name": "Autism Acceptance Month",
+    "start": "2027-04-01", "end": "2027-04-30", "kind": "awareness", "brands": ["Bianca East"],
+    "sourceUrl": "https://www.awarenessdays.com/awareness-days-calendar/autism-awareness-month/",
+    "notes": "Listed there as Autism Awareness Month, increasingly called Autism Acceptance Month."
+  },
+  {
+    "name": "Disability Pride Month",
+    "start": "2027-07-01", "end": "2027-07-31", "kind": "awareness", "brands": ["Bianca East"],
+    "sourceUrl": "https://www.awarenessdays.com/awareness-days-calendar/disability-pride-month/",
+    "notes": ""
+  },
+  {
+    "name": "ADHD Awareness Month",
+    "start": "2027-10-01", "end": "2027-10-31", "kind": "awareness", "brands": ["Bianca East"],
+    "sourceUrl": "https://www.awarenessdays.com/awareness-days-calendar/adhd-awareness-month/",
+    "notes": ""
+  }
+]
