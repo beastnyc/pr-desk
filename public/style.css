@@ -394,3 +394,7 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .insights-table th, .insights-table td { padding: 6px 14px; text-align: right; border-bottom: 1px solid var(--line); }
 .insights-table th:first-child { text-align: left; }
 .objective.past .st { color: var(--danger); }
+
+/* Seasons: pitch-by dates, with passed ones faded. */
+.pitch-by li.passed { opacity: .55; }
+#season-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }

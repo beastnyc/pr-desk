@@ -17,7 +17,7 @@ test('the page is a sidebar shell like Publishing Desk', () => {
 test('every sidebar link opens a screen that exists, and every screen has a link', () => {
   const links = [...html.matchAll(/<a href="#([\w-]+)" data-view="\1">/g)].map((m) => m[1]);
   const views = [...html.matchAll(/<section id="view-([\w-]+)" data-view="\1"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'stories', 'board', 'work', 'events', 'coverage', 'deck', 'contacts', 'mentions', 'crisis', 'insights', 'margot']);
+  assert.deepEqual(links, ['overview', 'today', 'strategy', 'angles', 'terms', 'stories', 'seasons', 'board', 'work', 'events', 'coverage', 'deck', 'contacts', 'mentions', 'crisis', 'insights', 'margot']);
   assert.match(html, /<a href="#angles" data-view="angles">Brands and angles<\/a>/);
   assert.deepEqual(views.sort(), [...links].sort());
 });
@@ -148,4 +148,18 @@ test('Insights has its own Measure group, with funnel, coverage, mentions, objec
   assert.match(html, /<p class="grp">Measure<\/p>\s*<nav class="views" aria-label="Measure">\s*<a href="#insights" data-view="insights">Insights<\/a>/);
   const view = html.slice(html.indexOf('<section id="view-insights"'), html.indexOf('</section>', html.indexOf('<section id="view-insights"')));
   for (const id of ['insights-funnel', 'insights-coverage', 'insights-mentions', 'insights-objectives', 'insights-empty']) assert.match(view, new RegExp(`id="${id}"`), id);
+});
+
+test('Seasons sits under Strategy after Story bank, with its list, add form and lead times', () => {
+  assert.match(html, /<a href="#stories" data-view="stories">Story bank<\/a>\s*<a href="#seasons" data-view="seasons">Seasons<\/a>/);
+  const view = html.slice(html.indexOf('<section id="view-seasons"'), html.indexOf('</section>', html.indexOf('<section id="view-seasons"')));
+  assert.match(view, /<div id="season-list"/);
+  assert.match(view, /<form id="season-form"[\s\S]*name="name"[\s\S]*name="start" type="date"[\s\S]*name="end" type="date"[\s\S]*name="kind"[\s\S]*name="sourceUrl" type="url"/);
+  assert.match(view, /<form id="lead-form"[\s\S]*name="printMonths"[\s\S]*name="podcastWeeks"[\s\S]*name="onlineWeeks"[\s\S]*name="postsWeeks"/);
+});
+
+// Found 2026-12-22 in the browser: a fieldset redrawn while its <details> was closed came back 0x0
+// in Chromium, so its brand checkboxes vanished the second time you added a window.
+test('the Seasons brand picker is a plain group, not a fieldset that can vanish', () => {
+  assert.match(html, /<div id="season-brands" role="group" aria-label="Fits these brands"><\/div>/);
 });
