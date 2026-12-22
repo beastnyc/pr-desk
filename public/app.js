@@ -905,14 +905,18 @@ function seasonCard(w) {
     el('strong', { textContent: w.name }),
     el('span', { className: 'st', textContent: `${range} ${w.start.slice(0, 4)}` }));
   const t = today();
-  const row = (label, day) => el('li', { className: day < t ? 'passed' : '' },
-    el('span', { className: 'meta' }, `${label}: `, el('b', { textContent: shortDay(day) }), day < t ? ' · passed' : ''));
+  const row = (label, day, step) => {
+    const done = w.plan?.done?.[step];
+    return el('li', { className: done || day < t ? 'passed' : '' },
+      el('span', { className: 'meta' }, `${label}: `, el('b', { textContent: shortDay(day) }), done ? ' · done' : day < t ? ' · passed' : ''));
+  };
   card.append(el('ul', { className: 'checklist pitch-by' },
-    ...(w.deadline ? [row('Apply or enter by', w.deadline)] : []),
-    row('Pitch print by', w.pitchBy.print), row('Pitch podcasts by', w.pitchBy.podcast), row('Pitch online by', w.pitchBy.online),
-    row('Draft your posts by', w.prepBy)));
+    ...(w.deadline ? [row('Apply or enter by', w.deadline, 'deadline')] : []),
+    row('Pitch print by', w.pitchBy.print, 'print'), row('Pitch podcasts by', w.pitchBy.podcast, 'podcast'), row('Pitch online by', w.pitchBy.online, 'online'),
+    row('Draft your posts by', w.prepBy, 'posts')));
   card.append(w.sourceUrl ? el('span', { className: 'meta' }, safeLink(w.sourceUrl, 'Where this date comes from')) : el('span', { className: 'meta', textContent: 'No source for this date yet' }));
   if (w.notes) card.append(el('p', { className: 'meta', textContent: w.notes }));
+  card.append(planBox(w));
   const remove = el('button', { type: 'button', textContent: confirmRemove.has(w.id) ? 'Yes, remove it' : 'Remove' });
   remove.addEventListener('click', async () => {
     if (!confirmRemove.has(w.id)) { confirmRemove.add(w.id); await loadSeasons(); return; }
@@ -927,6 +931,41 @@ function seasonCard(w) {
   card.append(el('div', { className: 'actions' },
     start('pitch', 'Pitch'), start('work', 'Work item'), start('event', 'Event'), start('story', 'Story'), remove));
   return card;
+}
+
+// Which window plans are open, so saving one doesn't fold it shut.
+const openPlan = new Set();
+const DONE_LABEL = { deadline: 'Applied or entered', print: 'Pitched print', podcast: 'Pitched podcasts', online: 'Pitched online', posts: 'Posts drafted' };
+const TAG_NAMES = { pitches: ['pitch', 'pitches'], work: ['work item', 'work items'], events: ['event', 'events'], stories: ['story', 'stories'] };
+
+function planBox(w) {
+  const plan = w.plan ?? { angle: '', ideas: [], done: {} };
+  const box = el('details', { className: 'plan', open: openPlan.has(w.id) });
+  box.addEventListener('toggle', () => (box.open ? openPlan.add(w.id) : openPlan.delete(w.id)));
+  const steps = Object.keys(DONE_LABEL).filter((k) => k !== 'deadline' || w.deadline);
+  const doneCount = steps.filter((k) => plan.done[k]).length;
+  box.append(el('summary', { textContent: plan.angle || plan.ideas.length ? `Plan · ${doneCount} of ${steps.length} done` : 'Plan this window' }));
+  const tagged = Object.entries(w.tagged ?? {}).filter(([, n]) => n).map(([k, n]) => `${n} ${TAG_NAMES[k][n === 1 ? 0 : 1]}`);
+  box.append(el('p', { className: 'meta', textContent: tagged.length ? `Tied to it: ${tagged.join(', ')}` : 'Nothing tied to it yet' }));
+  const angle = el('textarea', { rows: 2, value: plan.angle, placeholder: 'The angle you\'ll take for this window', ariaLabel: 'Angle' });
+  const ideas = el('textarea', { rows: 3, value: plan.ideas.join('\n'), placeholder: 'One idea per line: a pitch, a talk, a post series', ariaLabel: 'Ideas' });
+  const ticks = steps.map((k) => {
+    const input = el('input', { type: 'checkbox', checked: plan.done[k] === true });
+    input.dataset.step = k;
+    return el('label', { className: 'inline' }, input, ` ${DONE_LABEL[k]}`);
+  });
+  const save = el('button', { type: 'button', className: 'primary', textContent: 'Save plan' });
+  save.addEventListener('click', async () => {
+    const done = Object.fromEntries(ticks.map((l) => [l.firstChild.dataset.step, l.firstChild.checked]));
+    try {
+      await api('PATCH', `/api/seasons/${w.id}`, { plan: { angle: angle.value, ideas: ideas.value.split('\n'), done } });
+      await loadSeasons();
+      await loadOverview();
+    } catch (err) { showError(err.message); }
+  });
+  box.append(el('label', {}, 'Angle ', angle), el('label', {}, 'Ideas ', ideas),
+    el('div', { className: 'done-steps', role: 'group', ariaLabel: 'Done' }, ...ticks), save);
+  return box;
 }
 
 // Starting something for a window: open its form with the window attached and the brand filled in.
@@ -984,6 +1023,11 @@ function aheadCard(i) {
   if (i.what === 'posts') actions.append(el('a', { className: 'button', href: publishingDeskUrl(), textContent: 'Draft in Publishing Desk' }), act('Story', 'story'));
   else if (i.what === 'deadline') actions.append(act('Work item', 'work'), act('Event', 'event'));
   else actions.append(act('Start a pitch', 'pitch'), act('Story', 'story'));
+  const done = el('button', { type: 'button', textContent: 'Done' });
+  done.addEventListener('click', async () => {
+    try { await api('PATCH', `/api/seasons/${i.seasonId}`, { plan: { done: { [i.what]: true } } }); await loadToday(); } catch (err) { showError(err.message); }
+  });
+  actions.append(done);
   card.append(actions);
   return card;
 }

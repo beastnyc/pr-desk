@@ -399,3 +399,8 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 .pitch-by li.passed { opacity: .55; }
 #season-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 button.link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+details.plan { margin: 8px 0; border-top: 1px solid var(--line, #eee); padding-top: 8px; }
+details.plan summary { cursor: pointer; font-weight: 600; }
+details.plan label { display: block; margin: 6px 0; }
+details.plan textarea { width: 100%; }
+.done-steps { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; }

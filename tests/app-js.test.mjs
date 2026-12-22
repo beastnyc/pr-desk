@@ -234,3 +234,20 @@ test('each of the four forms sends its window and forgets it after saving', () =
     assert.match(handler, /clearSeason\(form\)/, id);
   }
 });
+
+test('a season card holds its plan: angle, ideas, done ticks, and what is tied to it', () => {
+  const card = src.slice(src.indexOf('function seasonCard('), src.indexOf('async function loadSeasons('));
+  assert.match(card, /planBox\(w\)/);
+  const box = src.slice(src.indexOf('function planBox('), src.indexOf('\n}\n', src.indexOf('function planBox(')));
+  assert.match(box, /api\('PATCH', `\/api\/seasons\/\$\{w\.id\}`, \{ plan:/);
+  assert.match(box, /w\.tagged/);
+  assert.match(box, /openPlan/);
+  // A fieldset redrawn inside a closed <details> vanishes in Chromium (found 2026-12-22).
+  assert.doesNotMatch(box, /fieldset/);
+  assert.doesNotMatch(box, /innerHTML/);
+});
+
+test('a Get ahead card can be marked done, which ticks that step in the window plan', () => {
+  const ahead = src.slice(src.indexOf('function aheadCard('), src.indexOf('\n}\n', src.indexOf('function aheadCard(')));
+  assert.match(ahead, /done: \{ \[i\.what\]: true \}/);
+});
