@@ -3,6 +3,7 @@ import { InputError } from './errors.js';
 import { pitchWarnings } from './contacts.js';
 import { requireBrand } from './brands.js';
 import { addWorkingDays, isDay } from './dates.js';
+import { seasonIdFrom } from './seasons.js';
 
 // Default wait before a follow-up is due.
 export const FOLLOW_UP_WORKING_DAYS = 5;
@@ -45,13 +46,14 @@ export function addPitch(data, body = {}, { now = () => new Date(), newId = rand
   const brandId = requireBrand(data, text(body.brandId)).id;
   const angleId = text(body.angleId) || null;
   if (angleId && !data.angles.some((a) => a.id === angleId)) throw new InputError(400, 'No angle with that id');
+  const seasonId = seasonIdFrom(data, body);
   const subject = text(body.subject);
   const pitchBody = text(body.body);
   const at = now().toISOString();
   const status = subject && pitchBody ? 'draft' : 'idea';
   const warnings = pitchWarnings(data, contact.id, now());
   const pitch = {
-    id: newId(), contactId: contact.id, brandId, angleId, subject, body: pitchBody, status,
+    id: newId(), contactId: contact.id, brandId, angleId, seasonId, subject, body: pitchBody, status,
     draftedBy: 'bianca', approvedFingerprint: null, sentAt: null, followUpOn: null,
     history: [{ status, at }], createdAt: at, updatedAt: at,
   };
@@ -69,6 +71,7 @@ export function editPitch(data, id, body = {}, { now = () => new Date() } = {}) 
     if (angleId && !data.angles.some((a) => a.id === angleId)) throw new InputError(400, 'No angle with that id');
     pitch.angleId = angleId;
   }
+  if (has('seasonId')) pitch.seasonId = seasonIdFrom(data, body);
   if (has('subject')) pitch.subject = text(body.subject);
   if (has('body')) pitch.body = text(body.body);
   const at = now().toISOString();

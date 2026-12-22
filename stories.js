@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 import { requireBrand } from './brands.js';
+import { seasonIdFrom } from './seasons.js';
 
 // The story bank: your own stories and anecdotes, in your words, ready for pitches,
 // interviews and the deck. A story goes in a deck only when you pick it.
@@ -19,7 +20,7 @@ function clean(data, body, current = {}) {
   }
   const terms = has('terms') ? (Array.isArray(body.terms) ? body.terms.map((t) => text(t, 120)).filter(Boolean).slice(0, 3) : []) : current.terms ?? [];
   const inDeck = has('inDeck') ? body.inDeck === true : current.inDeck ?? false;
-  return { title, story, brandId, angleId, terms, inDeck };
+  return { title, story, brandId, angleId, terms, inDeck, seasonId: seasonIdFrom(data, body, current) };
 }
 
 export function addStory(data, body = {}, { now = () => new Date(), newId = randomUUID } = {}) {

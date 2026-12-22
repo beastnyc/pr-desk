@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 import { isDay } from './dates.js';
+import { seasonIdFrom } from './seasons.js';
 
 // One list for everything you make or do for PR that isn't a pitch.
 // The type decides which of the 15 parts it belongs to.
@@ -45,7 +46,7 @@ function clean(data, body, current = {}) {
   for (const id of contactIds) if (!data.contacts.some((c) => c.id === id)) throw new InputError(400, 'No contact with that id');
   const terms = has('terms') ? (Array.isArray(body.terms) ? body.terms.map((t) => text(t, 120)).filter(Boolean).slice(0, 3) : []) : current.terms ?? [];
   const notes = has('notes') ? text(body.notes, 4000) : current.notes ?? '';
-  return { type, part: WORK_TYPES[type], title, brandId, status, due, contactIds, terms, notes };
+  return { type, part: WORK_TYPES[type], title, brandId, status, due, contactIds, terms, notes, seasonId: seasonIdFrom(data, body, current) };
 }
 
 export function addWork(data, body = {}, { now = () => new Date(), newId = randomUUID, by = 'bianca' } = {}) {

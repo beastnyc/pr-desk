@@ -2,6 +2,7 @@ import { InputError } from './errors.js';
 import { addDays, addWorkingDays, isDay } from './dates.js';
 import { decoratePitch, findPitch } from './pitches.js';
 import { eventFollowUpsDue } from './events.js';
+import { getAheadOf } from './seasons.js';
 
 export { addWorkingDays };
 
@@ -39,5 +40,7 @@ export function todayOf(data, { today, brandId } = {}) {
     readyToSend: out(mine.filter((p) => p.status === 'ready').sort(recent)),
     repliesWaiting: out(mine.filter((p) => p.status === 'replied').sort(recent)),
     eventFollowUps: crisis ? [] : eventFollowUpsDue(data, { today, brandId }),
+    // Planning ahead isn't a nudge to anyone, so it carries on during a crisis.
+    getAhead: getAheadOf(data, { today, brandId }),
   };
 }

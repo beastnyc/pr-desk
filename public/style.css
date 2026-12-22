@@ -398,3 +398,4 @@ details#add-angle, details#add-brand { margin-top: 16px; border: 1px solid var(-
 /* Seasons: pitch-by dates, with passed ones faded. */
 .pitch-by li.passed { opacity: .55; }
 #season-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+button.link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { InputError } from './errors.js';
 import { requireBrand } from './brands.js';
 import { addWorkingDays, isDay } from './dates.js';
+import { seasonIdFrom } from './seasons.js';
 
 // Events and experiential PR: talks, panels, launches and meetups, each with a date,
 // your role, a prep checklist and a follow-up date that shows up in Today.
@@ -39,7 +40,7 @@ function clean(data, body, current = {}) {
   const status = has('status') ? text(body.status) : current.status ?? 'planned';
   if (!STATUSES.includes(status)) throw new InputError(400, `Status must be one of: ${STATUSES.join(', ')}`);
   return {
-    title, date, role, url, brandId, followUpOn, status,
+    title, date, role, url, brandId, followUpOn, status, seasonId: seasonIdFrom(data, body, current),
     place: has('place') ? text(body.place, 200) : current.place ?? '',
     notes: has('notes') ? text(body.notes, 4000) : current.notes ?? '',
     checklist: has('checklist') ? cleanChecklist(body.checklist) : current.checklist ?? CHECKLISTS[role].map((t) => ({ text: t, done: false })),

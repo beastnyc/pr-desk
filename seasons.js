@@ -54,9 +54,23 @@ export function editSeason(data, id, body = {}, { now = () => new Date() } = {})
   return Object.assign(w, clean(data, body, w), { updatedAt: now().toISOString() });
 }
 
+// Things you can tag to a window: a pitch, a work item, an event or a story.
+const TAGGED = ['pitches', 'work', 'events', 'stories'];
+
+// The window a pitch, work item, event or story is for, if any. It has to be one that exists.
+export function seasonIdFrom(data, body, current = {}) {
+  if (!Object.hasOwn(body, 'seasonId')) return current.seasonId ?? null;
+  const id = text(body.seasonId);
+  if (!id) return null;
+  if (!(data.seasons ?? []).some((s) => s.id === id)) throw new InputError(400, 'No window with that id');
+  return id;
+}
+
 export function removeSeason(data, id) {
   const w = findSeason(data, id);
   data.seasons = data.seasons.filter((s) => s !== w);
+  // The things tagged to it stay; they just aren't tied to a window any more.
+  for (const key of TAGGED) for (const item of data[key] ?? []) if (item.seasonId === id) item.seasonId = null;
   return { removed: id };
 }
 
@@ -89,4 +103,23 @@ export function listSeasons(data, { from, to, brandId, status = 'accepted' } = {
       && (!brandId || w.brandIds.includes(brandId)))
     .toSorted((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name))
     .map((w) => ({ ...w, ...datesFor(w.start, lead) }));
+}
+
+// Get ahead: every pitch-by, posts-by and deadline from today through `days` days from now, soonest first.
+// A window with no brands ticked shows whichever brand you're looking at.
+export const GET_AHEAD_DAYS = 14;
+const AHEAD_ORDER = ['deadline', 'print', 'podcast', 'online', 'posts'];
+
+export function getAheadOf(data, { today, brandId, days = GET_AHEAD_DAYS } = {}) {
+  const last = addDays(today, days);
+  const items = [];
+  for (const w of listSeasons(data, { from: today })) {
+    if (brandId && w.brandIds.length && !w.brandIds.includes(brandId)) continue;
+    const dates = { deadline: w.deadline, ...w.pitchBy, posts: w.prepBy };
+    for (const what of AHEAD_ORDER) {
+      const by = dates[what];
+      if (by && by >= today && by <= last) items.push({ seasonId: w.id, name: w.name, kind: w.kind, start: w.start, end: w.end, brandIds: w.brandIds, what, by });
+    }
+  }
+  return items.sort((a, b) => a.by.localeCompare(b.by) || AHEAD_ORDER.indexOf(a.what) - AHEAD_ORDER.indexOf(b.what) || a.name.localeCompare(b.name));
 }
