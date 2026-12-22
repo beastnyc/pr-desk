@@ -90,7 +90,25 @@ Mail mailbox that PR request digests are filed into).
    `node ~/Projects/pr-desk/scout/scout.mjs post-mentions /tmp/pitch-scout-mentions.json`.
    `duplicate` and `over limit` are fine. Never reply to, comment on, report or share a mention,
    and never open the Crisis room: a negative mention is Bianca's call.
-10. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
+10. Look ahead (once a month): run `node ~/Projects/pr-desk/scout/scout.mjs look-ahead`. If `due` is
+    false, skip to step 11. Otherwise:
+    - Search the web for dates between `today` and `until` that fit Bianca's live brands and angles from
+      the context: awareness days, weeks and months; conference calls for proposals; award entry
+      deadlines; seasonal hooks. Skip anything already in `known` (any status, dismissed included).
+    - Keep only dates you read on the official source or a reliable calendar page for that year. Never
+      guess a date or roll last year's date forward. Each window is `{ "name", "start": "YYYY-MM-DD",
+      "end": "YYYY-MM-DD", "kind": "awareness" | "holiday" | "conference" | "awards" | "gift-guides",
+      "brandIds": [ids from the context], "sourceUrl": the https page the date is on, "deadline":
+      "YYYY-MM-DD" for a call for proposals or entry deadline if the page gives one, "notes": one line
+      on why it fits }`. Save up to 5 to `/tmp/pitch-scout-seasons.json` and run
+      `node ~/Projects/pr-desk/scout/scout.mjs post-seasons /tmp/pitch-scout-seasons.json`. They arrive
+      as suggestions; Bianca accepts or dismisses each.
+    - For each window in `needIdeas`, write 2 or 3 short ideas (a pitch angle, a talk, a post series),
+      built on her angles and, where it helps, her research terms (named, never quoted, never searched).
+      Save `[{ "id", "ideas": ["...", "..."] }]` to `/tmp/pitch-scout-season-ideas.json` and run
+      `node ~/Projects/pr-desk/scout/scout.mjs season-ideas /tmp/pitch-scout-season-ideas.json`.
+    - Run `node ~/Projects/pr-desk/scout/scout.mjs looked-ahead`, so the next look-ahead is next month.
+11. Run `node ~/Projects/pr-desk/scout/scout.mjs done`, so tomorrow starts from now.
 
 ## Rules
 
@@ -98,6 +116,8 @@ Mail mailbox that PR request digests are filed into).
 - Never contact anyone. PR Desk refuses finds for people marked do not contact.
 - Never approve anything. PR Desk refuses Margot's key on approval and on Use or Dismiss.
 - Don't text Bianca about the run unless she asks for it.
+- Seasons: suggest only; never accept a window or change Bianca's plan. Never guess a date: every
+  window carries the link its date comes from.
 - Mentions: search only the names on Bianca's watch list, never her research terms.
 - Terms Studio is Bianca's private research. Its terms may shape ideas inside PR Desk, but they never
   go into web searches, posts, or anything public. A pitch that uses one still needs her approval of

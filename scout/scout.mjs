@@ -11,6 +11,10 @@
 //   node scout/scout.mjs note notes.json    -> adds requirements and ideas to finds already filed
 //   node scout/scout.mjs mentions           -> web searches for the names Bianca approved (none set = none)
 //   node scout/scout.mjs post-mentions m.json -> files mentions Margot found (at most 5 a day are kept)
+//   node scout/scout.mjs look-ahead         -> monthly: whether it's due, windows already known, and accepted ones needing ideas
+//   node scout/scout.mjs post-seasons w.json -> files windows Margot found (each needs its source link; Bianca accepts)
+//   node scout/scout.mjs season-ideas i.json -> adds 2 or 3 ideas to windows Bianca accepted
+//   node scout/scout.mjs looked-ahead       -> records this month's look-ahead
 //   node scout/scout.mjs done               -> records this run, so tomorrow starts here
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -111,6 +115,32 @@ export async function postMentions({ deskUrl, key, mentions }) {
   return report;
 }
 
+export const lookAhead = ({ deskUrl }) => getJson(`${deskUrl}/api/margot/look-ahead`);
+
+const send = (url, key, body, method = 'POST') => fetch(url, {
+  method, headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(body),
+}).then(async (res) => ({ status: res.status, body: await res.json().catch(() => ({})) }));
+
+export async function postSeasons({ deskUrl, key, windows }) {
+  const report = [];
+  for (const w of windows) {
+    const { status, body } = await send(`${deskUrl}/api/margot/seasons`, key, w);
+    report.push({ name: w.name, result: { 201: 'suggested', 409: 'duplicate', 429: 'over limit' }[status] ?? `refused: ${body.error ?? status}` });
+  }
+  return report;
+}
+
+export async function postSeasonIdeas({ deskUrl, key, ideas }) {
+  const report = [];
+  for (const { id, ideas: list } of ideas) {
+    const { status, body } = await send(`${deskUrl}/api/margot/seasons/${encodeURIComponent(id)}/ideas`, key, { ideas: list }, 'PUT');
+    report.push({ id, result: { 200: 'added', 409: 'not accepted yet', 404: 'no such window' }[status] ?? `refused: ${body.error ?? status}` });
+  }
+  return report;
+}
+
+export const lookedAhead = ({ deskUrl, key }) => send(`${deskUrl}/api/margot/look-ahead/done`, key, {}).then((r) => r.body);
+
 export async function readState(file, now = new Date()) {
   try {
     return new Date(JSON.parse(await readFile(file, 'utf8')).lastRun);
@@ -163,11 +193,19 @@ async function main([cmd, arg]) {
   } else if (cmd === 'post-mentions') {
     if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
     out = await postMentions({ deskUrl, key: env.PR_DESK_MARGOT_KEY, mentions: JSON.parse(await readFile(arg, 'utf8')) });
+  } else if (cmd === 'look-ahead') {
+    out = await lookAhead({ deskUrl });
+  } else if (cmd === 'post-seasons' || cmd === 'season-ideas' || cmd === 'looked-ahead') {
+    if (!env.PR_DESK_MARGOT_KEY) throw new Error('Set PR_DESK_MARGOT_KEY');
+    const key = env.PR_DESK_MARGOT_KEY;
+    if (cmd === 'post-seasons') out = await postSeasons({ deskUrl, key, windows: JSON.parse(await readFile(arg, 'utf8')) });
+    else if (cmd === 'season-ideas') out = await postSeasonIdeas({ deskUrl, key, ideas: JSON.parse(await readFile(arg, 'utf8')) });
+    else out = await lookedAhead({ deskUrl, key });
   } else if (cmd === 'done') {
     await writeState(STATE);
     out = { recorded: STATE };
   } else {
-    console.error('Usage: scout.mjs context | requests | digests [file] | queries | post <finds.json> | finds | note <notes.json> | mentions | post-mentions <mentions.json> | done');
+    console.error('Usage: scout.mjs context | requests | digests [file] | queries | post <finds.json> | finds | note <notes.json> | mentions | post-mentions <mentions.json> | look-ahead | post-seasons <windows.json> | season-ideas <ideas.json> | looked-ahead | done');
     process.exit(2);
   }
   console.log(JSON.stringify(out, null, 2));

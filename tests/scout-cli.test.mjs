@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createServer } from '../server.js';
 import { createStore } from '../store.js';
 import { webQueries } from '../scout/web.mjs';
-import { context, mentionSearches, noteFinds, openFinds, postFinds, postMentions, readState, writeState } from '../scout/scout.mjs';
+import { context, lookAhead, lookedAhead, mentionSearches, noteFinds, openFinds, postFinds, postMentions, postSeasonIdeas, postSeasons, readState, writeState } from '../scout/scout.mjs';
 
 async function withDesk(fn) {
   const store = createStore({ dir: await mkdtemp(path.join(tmpdir(), 'prd-scout-')) });
@@ -90,4 +90,30 @@ test('mention searches come only from the names Bianca approved, and posted ment
     const report = await postMentions({ deskUrl: base, key: 'k', mentions: [m(1), m(1), m(2, { url: 'http://x.com' })] });
     assert.deepEqual(report.map((r) => r.result), ['added', 'duplicate', 'refused: A mention needs its https link']);
   });
+});
+
+test('look-ahead: Margot files windows with sources, adds ideas to accepted ones, and records the month', async () => {
+  await withDesk(async (base) => {
+    const me = await json(base, '/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' });
+    const look = await lookAhead({ deskUrl: base });
+    assert.equal(look.due, true);
+    const w = (name, extra = {}) => ({ name, start: '2027-04-01', end: '2027-04-30', kind: 'awareness', brandIds: [me.id], sourceUrl: 'https://example.org/aam', ...extra });
+    const report = await postSeasons({ deskUrl: base, key: 'k', windows: [w('Autism Acceptance Month'), w('Autism Acceptance Month'), w('No source', { sourceUrl: '' })] });
+    assert.deepEqual(report.map((r) => r.result), ['suggested', 'duplicate', 'refused: Margot needs a source link for every date she suggests']);
+    const [s] = await fetch(base + '/api/seasons?status=suggested').then((r) => r.json());
+    const early = await postSeasonIdeas({ deskUrl: base, key: 'k', ideas: [{ id: s.id, ideas: ['A talk'] }] });
+    assert.equal(early[0].result, 'not accepted yet');
+    await json(base, `/api/seasons/${s.id}/accept`, {});
+    assert.deepEqual((await lookAhead({ deskUrl: base })).needIdeas.map((x) => x.id), [s.id]);
+    const ok = await postSeasonIdeas({ deskUrl: base, key: 'k', ideas: [{ id: s.id, ideas: ['A talk', 'A post series'] }] });
+    assert.equal(ok[0].result, 'added');
+    await lookedAhead({ deskUrl: base, key: 'k' });
+    assert.equal((await lookAhead({ deskUrl: base })).due, false);
+  });
+});
+
+test('the pitch-scout skill has the monthly look-ahead step and its rules', async () => {
+  const skill = await readFile(new URL('../margot/pitch-scout/SKILL.md', import.meta.url), 'utf8');
+  for (const cmd of ['look-ahead', 'post-seasons', 'season-ideas', 'looked-ahead']) assert.match(skill, new RegExp(`scout\\.mjs ${cmd}`));
+  assert.match(skill, /never (guess|invent|make up) a date/i);
 });
