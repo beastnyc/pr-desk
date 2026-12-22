@@ -251,3 +251,21 @@ test('a Get ahead card can be marked done, which ticks that step in the window p
   const ahead = src.slice(src.indexOf('function aheadCard('), src.indexOf('\n}\n', src.indexOf('function aheadCard(')));
   assert.match(ahead, /done: \{ \[i\.what\]: true \}/);
 });
+
+test("Margot's suggested windows are labelled hers, show their source, and only you accept them", () => {
+  const card = src.slice(src.indexOf('function suggestionCard('), src.indexOf('\n}\n', src.indexOf('function suggestionCard(')));
+  assert.match(card, /Suggested by Margot/);
+  assert.match(card, /safeLink\(w\.sourceUrl/);
+  assert.match(card, /api\('POST', `\/api\/seasons\/\$\{w\.id\}\/\$\{what\}`\)/);
+  assert.match(card, /'accept'/);
+  assert.match(card, /'dismiss'/);
+  assert.doesNotMatch(card, /innerHTML/);
+  assert.match(src, /\/api\/seasons\?status=suggested/);
+});
+
+test("Margot's ideas for a window show labelled hers, and you choose which to add to your plan", () => {
+  const box = src.slice(src.indexOf('function planBox('), src.indexOf('\n}\n', src.indexOf('function planBox(')));
+  assert.match(box, /w\.margotIdeas/);
+  assert.match(box, /From Margot/);
+  assert.match(box, /Add to my ideas/);
+});

@@ -54,10 +54,25 @@ function clean(data, body, current = {}) {
   return { name, start, end, kind, brandIds, sourceUrl, deadline, notes: has('notes') ? text(body.notes, 4000) : current.notes ?? '', plan };
 }
 
-export function addSeason(data, body = {}, { now = () => new Date(), newId = randomUUID } = {}) {
+export const SEASON_STATUSES = ['accepted', 'suggested', 'dismissed'];
+export const MAX_MARGOT_SEASONS_PER_DAY = 5;
+const sameWindow = (a, b) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase() && a.start === b.start;
+
+// Margot's windows arrive as suggestions, labelled hers, each with the link its date comes from.
+// A window she filed before, even one Bianca dismissed, can't be filed again.
+export function addSeason(data, body = {}, { now = () => new Date(), newId = randomUUID, by = 'bianca' } = {}) {
   data.seasons ??= [];
+  const fields = clean(data, body);
   const at = now().toISOString();
-  const season = { id: newId(), ...clean(data, body), status: 'accepted', suggestedBy: null, createdAt: at, updatedAt: at };
+  if (by === 'margot') {
+    if (!fields.sourceUrl) throw new InputError(400, 'Margot needs a source link for every date she suggests');
+    if (data.seasons.some((s) => sameWindow(s, fields))) throw new InputError(409, 'That window is already in Seasons, or was dismissed');
+    const today = at.slice(0, 10);
+    if (data.seasons.filter((s) => s.suggestedBy === 'margot' && s.createdAt.slice(0, 10) === today).length >= MAX_MARGOT_SEASONS_PER_DAY) {
+      throw new InputError(429, `Margot suggests at most ${MAX_MARGOT_SEASONS_PER_DAY} windows a day`);
+    }
+  }
+  const season = { id: newId(), ...fields, status: by === 'margot' ? 'suggested' : 'accepted', suggestedBy: by === 'margot' ? 'margot' : null, createdAt: at, updatedAt: at };
   data.seasons.push(season);
   return season;
 }
@@ -141,4 +156,43 @@ export function getAheadOf(data, { today, brandId, days = GET_AHEAD_DAYS } = {})
     }
   }
   return items.sort((a, b) => a.by.localeCompare(b.by) || AHEAD_ORDER.indexOf(a.what) - AHEAD_ORDER.indexOf(b.what) || a.name.localeCompare(b.name));
+}
+
+// Bianca's call on one of Margot's suggestions.
+function decide(data, id, status, now) {
+  const w = findSeason(data, id);
+  if (w.status !== 'suggested') throw new InputError(409, 'Only a suggested window can be accepted or dismissed');
+  w.status = status;
+  w.updatedAt = now().toISOString();
+  return w;
+}
+export const acceptSeason = (data, id, { now = () => new Date() } = {}) => decide(data, id, 'accepted', now);
+export const dismissSeason = (data, id, { now = () => new Date() } = {}) => decide(data, id, 'dismissed', now);
+
+// Margot's ideas for a window Bianca accepted: up to 3, kept apart from Bianca's own plan.
+export function setMargotIdeas(data, id, ideas, { now = () => new Date() } = {}) {
+  const w = findSeason(data, id);
+  if (w.status !== 'accepted') throw new InputError(409, 'Margot adds ideas only to windows Bianca accepted');
+  w.margotIdeas = (Array.isArray(ideas) ? ideas : []).map((i) => text(i, 200)).filter(Boolean).slice(0, 3);
+  w.updatedAt = now().toISOString();
+  return w;
+}
+
+// Margot's monthly look-ahead: due once each calendar month. She gets every window already known
+// (so she doesn't file one twice) and the accepted ones still waiting for her ideas.
+export function lookAheadOf(data, { today }) {
+  const known = (data.seasons ?? []).toSorted((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
+  return {
+    due: (data.lookedAheadOn ?? '').slice(0, 7) !== today.slice(0, 7),
+    today,
+    until: addMonths(today, 12),
+    known: known.map(({ id, name, start, end, kind, status }) => ({ id, name, start, end, kind, status })),
+    needIdeas: known.filter((w) => w.status === 'accepted' && w.end >= today && !(w.margotIdeas ?? []).length)
+      .map((w) => ({ id: w.id, name: w.name, start: w.start, end: w.end, kind: w.kind, brandIds: w.brandIds, notes: w.notes, angle: planOf(w).angle })),
+  };
+}
+
+export function markLookedAhead(data, today) {
+  data.lookedAheadOn = today;
+  return { lookedAheadOn: today };
 }

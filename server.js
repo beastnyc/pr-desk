@@ -24,7 +24,7 @@ import { saveStrategy, strategyOf } from './strategy.js';
 import { addWork, editWork, listWork } from './work.js';
 import { addStory, editStory, listStories } from './stories.js';
 import { insightsOf } from './insights.js';
-import { addSeason, editSeason, leadTimesOf, listSeasons, removeSeason, saveLeadTimes } from './seasons.js';
+import { SEASON_STATUSES, acceptSeason, addSeason, dismissSeason, editSeason, leadTimesOf, listSeasons, lookAheadOf, markLookedAhead, removeSeason, saveLeadTimes, setMargotIdeas } from './seasons.js';
 import { isDay } from './dates.js';
 import { addEvent, editEvent, listEvents, markEventFollowedUp } from './events.js';
 import { addMention, editMention, listMentions, reputationOf, saveReputationCheck, saveWatch, watchOf } from './mentions.js';
@@ -272,12 +272,40 @@ export function createServer({
           if (v && !isDay(v)) throw new InputError(400, `${k} must be YYYY-MM-DD`);
           if (v) range[k] = v;
         }
-        return send(res, 200, listSeasons(await store.load(), { ...range, brandId: searchParams.get('brand') || undefined }));
+        // Publishing Desk reads accepted windows only; ?status=suggested lists Margot's suggestions.
+        const status = searchParams.get('status') || 'accepted';
+        if (!SEASON_STATUSES.includes(status)) throw new InputError(400, `status must be one of: ${SEASON_STATUSES.join(', ')}`);
+        return send(res, 200, listSeasons(await store.load(), { ...range, status, brandId: searchParams.get('brand') || undefined }));
       }
       if (req.method === 'POST') {
         if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot suggests windows; she cannot add them');
         const body = await readJson(req);
         return send(res, 201, await mutate((data) => addSeason(data, body, { now })));
+      }
+    }
+    const seasonDecision = pathname.match(/^\/api\/seasons\/([\w-]+)\/(accept|dismiss)$/);
+    if (seasonDecision && req.method === 'POST') {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Accepting a window is yours to do');
+      const decide = seasonDecision[2] === 'accept' ? acceptSeason : dismissSeason;
+      return send(res, 200, await mutate((data) => decide(data, seasonDecision[1], { now })));
+    }
+    if (pathname === '/api/margot/look-ahead' && req.method === 'GET') {
+      return send(res, 200, lookAheadOf(await store.load(), { today: now().toLocaleDateString('en-CA') }));
+    }
+    if (pathname.startsWith('/api/margot/seasons') || pathname === '/api/margot/look-ahead/done') {
+      if (!margotKey) throw new InputError(503, 'Margot key is not set on this server');
+      if (!keyMatches(bearerOf(req), margotKey)) throw new InputError(401, 'Wrong or missing Margot key');
+      if (pathname === '/api/margot/look-ahead/done' && req.method === 'POST') {
+        return send(res, 200, await mutate((data) => markLookedAhead(data, now().toLocaleDateString('en-CA'))));
+      }
+      if (pathname === '/api/margot/seasons' && req.method === 'POST') {
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addSeason(data, body, { now, by: 'margot' })));
+      }
+      const ideas = pathname.match(/^\/api\/margot\/seasons\/([\w-]+)\/ideas$/);
+      if (ideas && req.method === 'PUT') {
+        const body = await readJson(req);
+        return send(res, 200, await mutate((data) => setMargotIdeas(data, ideas[1], body.ideas, { now })));
       }
     }
     const seasonItem = pathname.match(/^\/api\/seasons\/([\w-]+)$/);

@@ -486,3 +486,25 @@ test('seasons: you add, edit and remove windows; the feed is key-free and filter
     assert.equal((await call(base, 'GET', '/api/seasons')).body.length, 1);
   });
 });
+
+test('seasons API: Margot suggests with her key, only Bianca accepts or dismisses', async () => {
+  await withKeyServer('margot-secret', async (base) => {
+    const brand = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal' })).body;
+    const w = { name: 'NCW', start: '2027-03-15', kind: 'awareness', brandIds: [brand.id], sourceUrl: 'https://example.org/ncw' };
+    assert.equal((await bearer(base, '/api/margot/seasons', null, w)).status, 401);
+    const filed = await bearer(base, '/api/margot/seasons', 'margot-secret', w);
+    assert.equal(filed.status, 201);
+    assert.equal(filed.body.status, 'suggested');
+    assert.equal((await call(base, 'GET', '/api/seasons')).body.length, 0);
+    assert.equal((await call(base, 'GET', '/api/seasons?status=suggested')).body.length, 1);
+    assert.equal((await bearer(base, `/api/seasons/${filed.body.id}/accept`, 'margot-secret')).status, 403);
+    assert.equal((await bearer(base, `/api/margot/seasons/${filed.body.id}/ideas`, 'margot-secret', { ideas: ['x'] }, 'PUT')).status, 409);
+    assert.equal((await call(base, 'POST', `/api/seasons/${filed.body.id}/accept`)).status, 200);
+    assert.equal((await bearer(base, `/api/margot/seasons/${filed.body.id}/ideas`, 'margot-secret', { ideas: ['A talk'] }, 'PUT')).body.margotIdeas[0], 'A talk');
+    const look = await call(base, 'GET', '/api/margot/look-ahead');
+    assert.equal(look.body.due, true);
+    assert.equal((await bearer(base, '/api/margot/look-ahead/done', 'margot-secret')).status, 200);
+    assert.equal((await call(base, 'GET', '/api/margot/look-ahead')).body.due, false);
+    assert.equal((await call(base, 'GET', '/api/seasons?status=bogus')).status, 400);
+  });
+});

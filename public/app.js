@@ -963,6 +963,13 @@ function planBox(w) {
       await loadOverview();
     } catch (err) { showError(err.message); }
   });
+  if ((w.margotIdeas ?? []).length) {
+    box.append(el('p', { className: 'kind', textContent: 'From Margot' }), el('ul', { className: 'margot-ideas' }, ...w.margotIdeas.map((idea) => {
+      const add = el('button', { type: 'button', className: 'link', textContent: 'Add to my ideas' });
+      add.addEventListener('click', () => { if (!ideas.value.split('\n').includes(idea)) ideas.value = [ideas.value.trim(), idea].filter(Boolean).join('\n'); });
+      return el('li', { className: 'meta' }, `${idea} `, add);
+    })));
+  }
   box.append(el('label', {}, 'Angle ', angle), el('label', {}, 'Ideas ', ideas),
     el('div', { className: 'done-steps', role: 'group', ariaLabel: 'Done' }, ...ticks), save);
   return box;
@@ -1032,11 +1039,35 @@ function aheadCard(i) {
   return card;
 }
 
+// One of Margot's windows, waiting for your yes. It joins Seasons (and Publishing Desk) only once accepted.
+function suggestionCard(w) {
+  const names = w.brandIds.map((id) => brands.find((b) => b.id === id)?.name).filter(Boolean);
+  const range = w.end === w.start ? shortDay(w.start) : `${shortDay(w.start)} to ${shortDay(w.end)}`;
+  const card = el('li', { className: 'pitch season suggested' },
+    el('span', { className: 'kind', textContent: ['Suggested by Margot', SEASON_KIND[w.kind], ...names].join(' · ') }),
+    el('strong', { textContent: w.name }),
+    el('span', { className: 'st', textContent: `${range} ${w.start.slice(0, 4)}` }));
+  if (w.deadline) card.append(el('span', { className: 'meta', textContent: `Apply or enter by ${shortDay(w.deadline)}` }));
+  if (w.notes) card.append(el('p', { className: 'meta', textContent: w.notes }));
+  card.append(el('span', { className: 'meta' }, safeLink(w.sourceUrl, 'Where this date comes from')));
+  const decide = (label, what, primary) => {
+    const b = el('button', { type: 'button', className: primary ? 'primary' : '', textContent: label });
+    b.addEventListener('click', async () => {
+      try { await api('POST', `/api/seasons/${w.id}/${what}`); await loadSeasons(); await loadToday(); } catch (err) { showError(err.message); }
+    });
+    return b;
+  };
+  card.append(el('div', { className: 'actions' }, decide('Add to Seasons', 'accept', true), decide('Not for me', 'dismiss')));
+  return card;
+}
+
 async function loadSeasons() {
   const brandId = $('brand-switch').value;
   const q = new URLSearchParams({ from: today() });
   if (brandId) q.set('brand', brandId);
-  const [all, lead] = await Promise.all([api('GET', `/api/seasons?${q}`), api('GET', '/api/lead-times')]);
+  const [all, lead, suggested] = await Promise.all([api('GET', `/api/seasons?${q}`), api('GET', '/api/lead-times'), api('GET', `/api/seasons?status=suggested&from=${today()}`)]);
+  $('season-suggested').hidden = !suggested.length;
+  $('season-suggestions').replaceChildren(...suggested.map(suggestionCard));
   $('season-filters').replaceChildren(...[['', 'Coming up'], ...Object.entries(SEASON_KIND)].map(([key, label]) => {
     const chip = el('button', { type: 'button', className: key === seasonKind ? 'on' : '', textContent: label });
     chip.addEventListener('click', () => { seasonKind = key; loadSeasons().catch((err) => showError(err.message)); });

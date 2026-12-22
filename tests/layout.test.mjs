@@ -175,3 +175,7 @@ test('the pitch, work, event and story forms can each carry the window they are 
     assert.match(form, /<p class="hint season-tag" hidden><\/p>/, id);
   }
 });
+
+test("Seasons shows Margot's suggested windows above your own, hidden when there are none", () => {
+  assert.match(html, /<div id="season-suggested" hidden>\s*<h3 class="today-head">Margot suggests<\/h3>\s*<ul id="season-suggestions" class="work-list"><\/ul>\s*<\/div>\s*<div id="season-list">/);
+});
