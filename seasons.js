@@ -13,6 +13,24 @@ const LEAD_LIMITS = { printMonths: [1, 12, 'Print'], podcastWeeks: [1, 26, 'Podc
 const text = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const isHttps = (v) => { try { return new URL(v).protocol === 'https:'; } catch { return false; } };
 
+// A window's plan: the angle you'll take, ideas, and which steps are done.
+export const DONE_STEPS = ['deadline', 'print', 'podcast', 'online', 'posts'];
+const emptyPlan = () => ({ angle: '', ideas: [], done: Object.fromEntries(DONE_STEPS.map((k) => [k, false])) });
+export const planOf = (w) => {
+  const p = w.plan ?? {};
+  return { angle: p.angle ?? '', ideas: p.ideas ?? [], done: Object.fromEntries(DONE_STEPS.map((k) => [k, p.done?.[k] === true])) };
+};
+export const isPlanned = (w) => { const p = planOf(w); return Boolean(p.angle || p.ideas.length); };
+
+function cleanPlan(body, current) {
+  const plan = planOf({ plan: current });
+  if (!body || typeof body !== 'object') return plan;
+  if (Object.hasOwn(body, 'angle')) plan.angle = text(body.angle, 600);
+  if (Object.hasOwn(body, 'ideas')) plan.ideas = (Array.isArray(body.ideas) ? body.ideas : []).map((i) => text(i, 200)).filter(Boolean).slice(0, 10);
+  if (body.done && typeof body.done === 'object') for (const k of DONE_STEPS) if (Object.hasOwn(body.done, k)) plan.done[k] = body.done[k] === true;
+  return plan;
+}
+
 function clean(data, body, current = {}) {
   const has = (k) => Object.hasOwn(body, k);
   const name = has('name') ? text(body.name, 160) : current.name;
@@ -32,7 +50,8 @@ function clean(data, body, current = {}) {
   // A conference or award's own deadline (call for proposals, entries), when it has one.
   const deadline = has('deadline') ? text(body.deadline) || null : current.deadline ?? null;
   if (deadline && !isDay(deadline)) throw new InputError(400, 'Give the deadline as YYYY-MM-DD');
-  return { name, start, end, kind, brandIds, sourceUrl, deadline, notes: has('notes') ? text(body.notes, 4000) : current.notes ?? '' };
+  const plan = has('plan') ? cleanPlan(body.plan, current.plan) : current.plan ?? emptyPlan();
+  return { name, start, end, kind, brandIds, sourceUrl, deadline, notes: has('notes') ? text(body.notes, 4000) : current.notes ?? '', plan };
 }
 
 export function addSeason(data, body = {}, { now = () => new Date(), newId = randomUUID } = {}) {
@@ -102,7 +121,7 @@ export function listSeasons(data, { from, to, brandId, status = 'accepted' } = {
     .filter((w) => (!status || w.status === status) && (!from || w.end >= from) && (!to || w.start <= to)
       && (!brandId || w.brandIds.includes(brandId)))
     .toSorted((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name))
-    .map((w) => ({ ...w, ...datesFor(w.start, lead) }));
+    .map((w) => ({ ...w, plan: planOf(w), ...datesFor(w.start, lead), tagged: Object.fromEntries(TAGGED.map((k) => [k, (data[k] ?? []).filter((x) => x.seasonId === w.id).length])) }));
 }
 
 // Get ahead: every pitch-by, posts-by and deadline from today through `days` days from now, soonest first.
@@ -118,7 +137,7 @@ export function getAheadOf(data, { today, brandId, days = GET_AHEAD_DAYS } = {})
     const dates = { deadline: w.deadline, ...w.pitchBy, posts: w.prepBy };
     for (const what of AHEAD_ORDER) {
       const by = dates[what];
-      if (by && by >= today && by <= last) items.push({ seasonId: w.id, name: w.name, kind: w.kind, start: w.start, end: w.end, brandIds: w.brandIds, what, by });
+      if (by && by >= today && by <= last && !w.plan.done[what]) items.push({ seasonId: w.id, name: w.name, kind: w.kind, start: w.start, end: w.end, brandIds: w.brandIds, what, by });
     }
   }
   return items.sort((a, b) => a.by.localeCompare(b.by) || AHEAD_ORDER.indexOf(a.what) - AHEAD_ORDER.indexOf(b.what) || a.name.localeCompare(b.name));

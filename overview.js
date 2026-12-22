@@ -1,6 +1,8 @@
 import { contactGroup } from './contacts.js';
 import { reputationOf } from './mentions.js';
 import { eventFollowUpsDue, listEvents } from './events.js';
+import { isPlanned, listSeasons } from './seasons.js';
+import { addMonths } from './dates.js';
 
 // The 15 parts of PR, each with a one-line status from what PR Desk holds.
 // Parts not built yet say what's coming, so the Overview is honest about gaps.
@@ -46,6 +48,9 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
       ? [count(one.objectives?.length ?? 0, 'objective'), count(one.audiences?.length ?? 0, 'audience'), one.coreMessage ? 'core message set' : 'no core message yet'].join(' · ')
       : 'Not written yet')
     : `${brands.filter(written).length} of ${count(brands.length, 'brand')} ${brands.filter(written).length === 1 ? 'has' : 'have'} a strategy`;
+  // Windows starting in the next 12 months for this brand (or with no brand ticked), and how many have a plan.
+  const ahead = today ? listSeasons(data, { from: today, to: addMonths(today, 12) }).filter((w) => w.start >= today && (!brandId || !w.brandIds.length || w.brandIds.includes(brandId))) : [];
+  const windowsLine = ahead.length ? ` · ${count(ahead.length, 'window')} ahead, ${ahead.filter(isPlanned).length} planned` : '';
   const positioned = brands.filter((b) => strategies[b.id]?.positioning).length;
   const work = mine(data.work);
   const workOf = (part) => {
@@ -73,7 +78,7 @@ export function overviewOf(data, { today, brandId, termsCount = 0 } = {}) {
     events: eventsLine,
     reputation,
     content: stories.length ? `${count(stories.length, 'story', 'stories')} · ${stories.filter((s) => s.inDeck).length} in the deck` : 'No stories banked yet',
-    strategy,
+    strategy: strategy + windowsLine,
     digital: `${workOf('digital')} · posts live in Publishing Desk`,
     creators: `${people('creators', 'creator')} · ${workOf('creators')}`,
     community: `${people('community', 'community partner')} · ${workOf('community')}`,
