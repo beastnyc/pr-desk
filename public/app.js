@@ -272,6 +272,7 @@ async function loadToday() {
   fillList('today-replies', t.repliesWaiting.map(pitchCard), 'No replies waiting on you.');
   fillList('today-no-reply', t.noReplyDue.map((p) => followUpCard(p, true)), 'Nothing to close.');
   fillList('today-events', t.eventFollowUps.map(eventCard), 'No event follow-ups due.');
+  fillList('today-ahead', t.getAhead.map(aheadCard), 'Nothing to get ahead on in the next two weeks. Add windows in Seasons.');
 }
 
 const COVERAGE_TYPE = { article: 'Article', podcast: 'Podcast', quote: 'Quote', mention: 'Mention', video: 'Video', talk: 'Talk' };
@@ -636,13 +637,14 @@ $('pitch-form').addEventListener('submit', async (event) => {
   try {
     const fields = {
       contactId: f.get('contactId'), brandId: f.get('brandId'), angleId: f.get('angleId'),
-      subject: f.get('subject'), body: f.get('body'),
+      subject: f.get('subject'), body: f.get('body'), seasonId: f.get('seasonId'),
     };
     // Started from a Margot reply: saved as her draft, so it shows as hers and needs your approval.
     if (form.dataset.fromChat) await api('POST', '/api/chat/pitch', { ...fields, messageId: form.dataset.fromChat });
     else await api('POST', '/api/pitches', fields);
     delete form.dataset.fromChat;
     form.reset();
+    clearSeason(form);
     $('pitch-warnings').replaceChildren();
     $('new-pitch').open = false;
     await load();
@@ -756,8 +758,9 @@ $('work-form').addEventListener('submit', async (event) => {
   const form = event.target;
   const f = new FormData(form);
   try {
-    await api('POST', '/api/work', { type: f.get('type'), title: f.get('title'), brandId: f.get('brandId'), status: f.get('status'), due: f.get('due'), notes: f.get('notes') });
+    await api('POST', '/api/work', { type: f.get('type'), title: f.get('title'), brandId: f.get('brandId'), status: f.get('status'), due: f.get('due'), notes: f.get('notes'), seasonId: f.get('seasonId') });
     form.reset();
+    clearSeason(form);
     $('add-work').open = false;
     await loadWork();
     await loadOverview();
@@ -916,7 +919,72 @@ function seasonCard(w) {
     confirmRemove.delete(w.id);
     try { await api('DELETE', `/api/seasons/${w.id}`); await loadSeasons(); } catch (err) { showError(err.message); }
   });
-  card.append(el('div', { className: 'actions' }, remove));
+  const start = (what, label) => {
+    const b = el('button', { type: 'button', textContent: label });
+    b.addEventListener('click', () => planFor(w, what));
+    return b;
+  };
+  card.append(el('div', { className: 'actions' },
+    start('pitch', 'Pitch'), start('work', 'Work item'), start('event', 'Event'), start('story', 'Story'), remove));
+  return card;
+}
+
+// Starting something for a window: open its form with the window attached and the brand filled in.
+const PLAN_TARGETS = {
+  pitch: { form: 'pitch-form', details: 'new-pitch', view: 'board', title: 'subject' },
+  work: { form: 'work-form', details: 'add-work', view: 'work', title: 'title' },
+  event: { form: 'event-form', details: 'add-event', view: 'events', title: 'title' },
+  story: { form: 'story-form', details: 'add-story', view: 'stories', title: 'title' },
+};
+
+function clearSeason(form) {
+  form.elements.seasonId.value = '';
+  form.querySelector('.season-tag').hidden = true;
+}
+
+function planFor(w, what) {
+  const t = PLAN_TARGETS[what];
+  const form = $(t.form);
+  form.reset();
+  if (what === 'pitch') delete form.dataset.fromChat;
+  form.elements.seasonId.value = w.seasonId ?? w.id;
+  const tag = form.querySelector('.season-tag');
+  tag.textContent = `For ${w.name} (${shortDay(w.start)} ${w.start.slice(0, 4)}). `;
+  const forget = el('button', { type: 'button', className: 'link', textContent: 'Not for this window' });
+  forget.addEventListener('click', () => clearSeason(form));
+  tag.append(forget);
+  tag.hidden = false;
+  form.elements[t.title].value = `${w.name}: `;
+  const brandId = w.brandIds?.[0];
+  if (brandId && [...form.elements.brandId.options].some((o) => o.value === brandId)) {
+    form.elements.brandId.value = brandId;
+    form.elements.brandId.dispatchEvent(new Event('change'));
+  }
+  if (what === 'event') form.elements.date.value = w.start;
+  location.hash = `#${t.view}`;
+  $(t.details).open = true;
+  form.elements[t.title].focus();
+}
+
+const AHEAD_LABEL = { deadline: 'Apply or enter by', print: 'Pitch print by', podcast: 'Pitch podcasts by', online: 'Pitch online by', posts: 'Draft your posts by' };
+
+function aheadCard(i) {
+  const days = Math.round((Date.parse(i.by) - Date.parse(today())) / 86400000);
+  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  const card = el('li', { className: 'pitch ahead' },
+    el('span', { className: 'kind', textContent: `${SEASON_KIND[i.kind]} · ${i.name} · ${shortDay(i.start)}` }),
+    el('strong', { textContent: `${AHEAD_LABEL[i.what]} ${shortDay(i.by)}` }),
+    el('span', { className: 'meta', textContent: when }));
+  const act = (label, what) => {
+    const b = el('button', { type: 'button', textContent: label });
+    b.addEventListener('click', () => planFor(i, what));
+    return b;
+  };
+  const actions = el('div', { className: 'actions' });
+  if (i.what === 'posts') actions.append(el('a', { className: 'button', href: publishingDeskUrl(), textContent: 'Draft in Publishing Desk' }), act('Story', 'story'));
+  else if (i.what === 'deadline') actions.append(act('Work item', 'work'), act('Event', 'event'));
+  else actions.append(act('Start a pitch', 'pitch'), act('Story', 'story'));
+  card.append(actions);
   return card;
 }
 
@@ -1085,8 +1153,9 @@ $('event-form').addEventListener('submit', async (event) => {
   const form = event.target;
   const f = new FormData(form);
   try {
-    await api('POST', '/api/events', { title: f.get('title'), date: f.get('date'), role: f.get('role'), place: f.get('place'), url: f.get('url'), brandId: f.get('brandId'), notes: f.get('notes') });
+    await api('POST', '/api/events', { title: f.get('title'), date: f.get('date'), role: f.get('role'), place: f.get('place'), url: f.get('url'), brandId: f.get('brandId'), notes: f.get('notes'), seasonId: f.get('seasonId') });
     form.reset();
+    clearSeason(form);
     $('event-from-find').hidden = true;
     $('add-event').open = false;
     await loadEvents();
@@ -1146,8 +1215,9 @@ $('story-form').addEventListener('submit', async (event) => {
   const form = event.target;
   const f = new FormData(form);
   try {
-    await api('POST', '/api/stories', { title: f.get('title'), story: f.get('story'), brandId: f.get('brandId'), angleId: f.get('angleId'), terms: split(f.get('terms')) });
+    await api('POST', '/api/stories', { title: f.get('title'), story: f.get('story'), brandId: f.get('brandId'), angleId: f.get('angleId'), terms: split(f.get('terms')), seasonId: f.get('seasonId') });
     form.reset();
+    clearSeason(form);
     $('add-story').open = false;
     await loadStories();
     await loadOverview();

@@ -215,3 +215,22 @@ test('season cards show pitch-by dates as text, mark passed ones, and link only 
   assert.match(card, /pitchBy\.print/);
   assert.doesNotMatch(card, /innerHTML/);
 });
+
+test('Get ahead cards and season cards start a pitch, work item, event or story for that window', () => {
+  const ahead = src.slice(src.indexOf('function aheadCard('), src.indexOf('\n}\n', src.indexOf('function aheadCard(')));
+  assert.match(ahead, /planFor\(/);
+  assert.doesNotMatch(ahead, /innerHTML/);
+  const card = src.slice(src.indexOf('function seasonCard('), src.indexOf('async function loadSeasons('));
+  assert.match(card, /planFor\(w, what\)/);
+  for (const what of ['pitch', 'work', 'event', 'story']) assert.match(card, new RegExp(`start\\('${what}', `));
+  assert.match(src, /fillList\('today-ahead', t\.getAhead\.map\(aheadCard\)/);
+});
+
+test('each of the four forms sends its window and forgets it after saving', () => {
+  for (const id of ['pitch-form', 'work-form', 'event-form', 'story-form']) {
+    const start = src.indexOf(`$('${id}').addEventListener('submit'`);
+    const handler = src.slice(start, src.indexOf('\n});\n', start));
+    assert.match(handler, /seasonId: f\.get\('seasonId'\)/, id);
+    assert.match(handler, /clearSeason\(form\)/, id);
+  }
+});

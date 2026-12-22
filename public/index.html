@@ -152,6 +152,8 @@
       <details id="add-event">
         <summary><h2>Add an event</h2></summary>
         <form id="event-form">
+          <input type="hidden" name="seasonId">
+          <p class="hint season-tag" hidden></p>
           <label>Title <input name="title" autocomplete="off" required></label>
           <label>Date <input name="date" type="date" required></label>
           <label>Your role
@@ -179,6 +181,8 @@
       <details id="add-story">
         <summary><h2>Add a story</h2></summary>
         <form id="story-form">
+          <input type="hidden" name="seasonId">
+          <p class="hint season-tag" hidden></p>
           <label>Title <input name="title" autocomplete="off" required placeholder="The tea cookie years"></label>
           <label>The story <textarea name="story" rows="6" required></textarea></label>
           <label>Brand <select name="brandId"><option value="">No brand</option></select></label>
@@ -231,6 +235,8 @@
       <details id="add-work">
         <summary><h2>Add work</h2></summary>
         <form id="work-form">
+          <input type="hidden" name="seasonId">
+          <p class="hint season-tag" hidden></p>
           <label>Type <select name="type" required></select></label>
           <label>Title <input name="title" autocomplete="off" required></label>
           <label>Brand <select name="brandId"><option value="">No brand</option></select></label>
@@ -248,6 +254,8 @@
         <span id="today-date" class="pillar"></span>
       </div>
       <p id="today-paused" class="paused-banner" hidden></p>
+      <h3 class="today-head">Get ahead</h3>
+      <ul id="today-ahead" class="today-list"></ul>
       <h3 class="today-head">Opportunities from Margot</h3>
       <ul id="today-opportunities" class="today-list"></ul>
       <h3 class="today-head">Follow-ups due</h3>
@@ -271,6 +279,8 @@
       <details id="new-pitch">
         <summary><h2>New pitch</h2></summary>
         <form id="pitch-form">
+          <input type="hidden" name="seasonId">
+          <p class="hint season-tag" hidden></p>
           <label>Contact <select name="contactId" required></select></label>
           <div id="pitch-warnings"></div>
           <label>Brand <select name="brandId" required></select></label>

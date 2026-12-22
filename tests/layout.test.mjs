@@ -163,3 +163,15 @@ test('Seasons sits under Strategy after Story bank, with its list, add form and 
 test('the Seasons brand picker is a plain group, not a fieldset that can vanish', () => {
   assert.match(html, /<div id="season-brands" role="group" aria-label="Fits these brands"><\/div>/);
 });
+
+test('Today opens with Get ahead, before Margot\'s finds', () => {
+  assert.match(html, /<p id="today-paused" class="paused-banner" hidden><\/p>\s*<h3 class="today-head">Get ahead<\/h3>\s*<ul id="today-ahead" class="today-list"><\/ul>\s*<h3 class="today-head">Opportunities from Margot<\/h3>/);
+});
+
+test('the pitch, work, event and story forms can each carry the window they are for', () => {
+  for (const id of ['pitch-form', 'work-form', 'event-form', 'story-form']) {
+    const form = html.slice(html.indexOf(`<form id="${id}">`), html.indexOf('</form>', html.indexOf(`<form id="${id}">`)));
+    assert.match(form, /<input type="hidden" name="seasonId">/, id);
+    assert.match(form, /<p class="hint season-tag" hidden><\/p>/, id);
+  }
+});
