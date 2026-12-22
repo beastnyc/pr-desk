@@ -462,3 +462,27 @@ test('GET /api/insights returns the funnel, coverage, mentions, objectives and e
     for (const k of ['funnel', 'coverageByBrand', 'coverageByType', 'mentionsByQuarter', 'objectives', 'events', 'empty']) assert.ok(k in r.body, k);
   });
 });
+
+test('seasons: you add, edit and remove windows; the feed is key-free and filters by date; Margot cannot write', async () => {
+  await withKeyServer('k', async (base) => {
+    const me = (await call(base, 'POST', '/api/brands', { name: 'Bianca East', kind: 'personal', status: 'live' })).body;
+    const w = await call(base, 'POST', '/api/seasons', { name: 'ADHD Awareness Month', start: '2027-10-01', end: '2027-10-31', kind: 'awareness', brandIds: [me.id], sourceUrl: 'https://example.org/adhd' });
+    assert.equal(w.status, 201);
+    await call(base, 'POST', '/api/seasons', { name: 'NCW', start: '2027-03-15', end: '2027-03-21', kind: 'awareness' });
+    assert.equal((await bearer(base, '/api/seasons', 'k', { name: 'x', start: '2027-01-01', kind: 'holiday' })).status, 403);
+    assert.equal((await bearer(base, `/api/seasons/${w.body.id}`, 'k', { notes: 'x' }, 'PATCH')).status, 403);
+    const feed = await call(base, 'GET', '/api/seasons?from=2027-10-01&to=2027-10-31');
+    assert.deepEqual(feed.body.map((x) => x.name), ['ADHD Awareness Month']);
+    const one = feed.body[0];
+    for (const k of ['id', 'name', 'start', 'end', 'kind', 'brandIds', 'sourceUrl', 'pitchBy', 'prepBy']) assert.ok(k in one, k);
+    assert.deepEqual(one.pitchBy, { print: '2027-05-01', podcast: '2027-08-06', online: '2027-09-10' });
+    assert.equal((await call(base, 'GET', '/api/seasons?from=2027-13-01')).status, 400);
+    assert.equal((await call(base, 'PATCH', `/api/seasons/${w.body.id}`, { notes: 'ADHD at work' })).body.notes, 'ADHD at work');
+    assert.deepEqual((await call(base, 'GET', '/api/lead-times')).body, { printMonths: 5, podcastWeeks: 8, onlineWeeks: 3, postsWeeks: 2 });
+    assert.equal((await bearer(base, '/api/lead-times', 'k', { printMonths: 3 }, 'PUT')).status, 403);
+    assert.equal((await call(base, 'PUT', '/api/lead-times', { printMonths: 4 })).body.printMonths, 4);
+    assert.equal((await bearer(base, `/api/seasons/${w.body.id}`, 'k', {}, 'DELETE')).status, 403);
+    assert.equal((await call(base, 'DELETE', `/api/seasons/${w.body.id}`)).status, 200);
+    assert.equal((await call(base, 'GET', '/api/seasons')).body.length, 1);
+  });
+});

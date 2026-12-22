@@ -24,6 +24,8 @@ import { saveStrategy, strategyOf } from './strategy.js';
 import { addWork, editWork, listWork } from './work.js';
 import { addStory, editStory, listStories } from './stories.js';
 import { insightsOf } from './insights.js';
+import { addSeason, editSeason, leadTimesOf, listSeasons, removeSeason, saveLeadTimes } from './seasons.js';
+import { isDay } from './dates.js';
 import { addEvent, editEvent, listEvents, markEventFollowedUp } from './events.js';
 import { addMention, editMention, listMentions, reputationOf, saveReputationCheck, saveWatch, watchOf } from './mentions.js';
 
@@ -260,6 +262,38 @@ export function createServer({
       if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change work items');
       const body = await readJson(req);
       return send(res, 200, await mutate((data) => editWork(data, workItem[1], body, { now })));
+    }
+    if (pathname === '/api/seasons') {
+      if (req.method === 'GET') {
+        // Key-free and read-only: Publishing Desk reads this from the Mini itself.
+        const range = {};
+        for (const k of ['from', 'to']) {
+          const v = searchParams.get(k);
+          if (v && !isDay(v)) throw new InputError(400, `${k} must be YYYY-MM-DD`);
+          if (v) range[k] = v;
+        }
+        return send(res, 200, listSeasons(await store.load(), { ...range, brandId: searchParams.get('brand') || undefined }));
+      }
+      if (req.method === 'POST') {
+        if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot suggests windows; she cannot add them');
+        const body = await readJson(req);
+        return send(res, 201, await mutate((data) => addSeason(data, body, { now })));
+      }
+    }
+    const seasonItem = pathname.match(/^\/api\/seasons\/([\w-]+)$/);
+    if (seasonItem && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Margot cannot change windows');
+      if (req.method === 'DELETE') return send(res, 200, await mutate((data) => removeSeason(data, seasonItem[1])));
+      const body = await readJson(req);
+      return send(res, 200, await mutate((data) => editSeason(data, seasonItem[1], body, { now })));
+    }
+    if (pathname === '/api/lead-times') {
+      if (req.method === 'GET') return send(res, 200, leadTimesOf(await store.load()));
+      if (req.method === 'PUT') {
+        if (keyMatches(bearerOf(req), margotKey)) throw new InputError(403, 'Lead times are yours to set');
+        const body = await readJson(req);
+        return send(res, 200, await mutate((data) => saveLeadTimes(data, body)));
+      }
     }
     if (pathname === '/api/insights' && req.method === 'GET') {
       const today = now().toLocaleDateString('en-CA');

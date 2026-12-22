@@ -8,7 +8,7 @@ const count = (re) => (src.match(re) ?? []).length;
 // Guards against a handler being wired up inside another handler, which made every
 // later save run twice (found 2026-12-21: adding a contact re-registered the pitch form).
 test('each form and control is wired up exactly once, at the top level', () => {
-  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form', 'mention-form', 'watch-form', 'check-form', 'story-form', 'event-form']) {
+  for (const id of ['contact-form', 'pitch-form', 'angle-form', 'brand-form', 'brand-switch', 'coverage-form', 'crisis-start-form', 'crisis-facts-form', 'crisis-log-form', 'crisis-close-form', 'statement-form', 'tell-form', 'chat-form', 'terms-search', 'strategy-form', 'work-form', 'mention-form', 'watch-form', 'check-form', 'story-form', 'event-form', 'season-form', 'lead-form']) {
     const re = new RegExp(`^\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'gm');
     const all = new RegExp(`\\$\\('${id}'\\)(?:\\.elements\\.\\w+)?\\.addEventListener\\(`, 'g');
     assert.equal(count(all), count(re), `${id}: a listener is registered somewhere other than the top level`);
@@ -206,4 +206,12 @@ test('insight bars carry their number as text and a hover title, never colour al
   assert.doesNotMatch(bars, /innerHTML/);
   const load = src.slice(src.indexOf('async function loadInsights('), src.indexOf('async function loadInsights(') + 2500);
   assert.match(load, /<table|el\('table'/);
+});
+
+test('season cards show pitch-by dates as text, mark passed ones, and link only https sources', () => {
+  const card = src.slice(src.indexOf('function seasonCard('), src.indexOf('async function loadSeasons('));
+  assert.match(card, /safeLink\(w\.sourceUrl/);
+  assert.match(card, /passed/);
+  assert.match(card, /pitchBy\.print/);
+  assert.doesNotMatch(card, /innerHTML/);
 });

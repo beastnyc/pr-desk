@@ -25,6 +25,7 @@
       <a href="#angles" data-view="angles">Brands and angles</a>
       <a href="#terms" data-view="terms">Your terms</a>
       <a href="#stories" data-view="stories">Story bank</a>
+      <a href="#seasons" data-view="seasons">Seasons</a>
     </nav>
     <p class="grp">Media and visibility</p>
     <nav class="views" aria-label="Media and visibility">
@@ -88,6 +89,46 @@
         <p class="meta" id="strategy-saved"></p>
         <button type="submit" class="primary">Save strategy</button>
       </form>
+    </section>
+
+    <section id="view-seasons" data-view="seasons" hidden>
+      <h1>Seasons</h1>
+      <p class="hint">The moments worth planning around, and when to pitch each kind of outlet so you're early enough. Publishing Desk shows the same windows on its calendar.</p>
+      <div id="season-filters" class="chips" role="group" aria-label="Filter by kind"></div>
+      <div id="season-list"></div>
+      <details id="add-season">
+        <summary><h2>Add a window</h2></summary>
+        <form id="season-form">
+          <label>Name <input name="name" autocomplete="off" required placeholder="ADHD Awareness Month"></label>
+          <label>Starts <input name="start" type="date" required></label>
+          <label>Ends <input name="end" type="date"></label>
+          <label>Kind
+            <select name="kind">
+              <option value="awareness">Awareness day, week or month</option>
+              <option value="holiday">Holiday or season</option>
+              <option value="conference">Conference</option>
+              <option value="awards">Awards</option>
+              <option value="gift-guides">Gift guides</option>
+              <option value="launch">Your launch</option>
+            </select>
+          </label>
+          <label>Apply or enter by <input name="deadline" type="date"></label>
+          <label>Where the date comes from <input name="sourceUrl" type="url" placeholder="https://"></label>
+          <div id="season-brands" role="group" aria-label="Fits these brands"></div>
+          <label>Notes <textarea name="notes" rows="2"></textarea></label>
+          <button type="submit" class="primary">Add window</button>
+        </form>
+      </details>
+      <details id="lead-times">
+        <summary><h2>Lead times</h2></summary>
+        <form id="lead-form">
+          <label>Print magazines, months ahead <input name="printMonths" type="number" min="1" max="12" step="1" required></label>
+          <label>Podcasts, weeks ahead <input name="podcastWeeks" type="number" min="1" max="26" step="1" required></label>
+          <label>Online and newsletters, weeks ahead <input name="onlineWeeks" type="number" min="1" max="12" step="1" required></label>
+          <label>Draft your own posts, weeks ahead <input name="postsWeeks" type="number" min="1" max="12" step="1" required></label>
+          <button type="submit">Save lead times</button>
+        </form>
+      </details>
     </section>
 
     <section id="view-insights" data-view="insights" hidden>

@@ -515,6 +515,7 @@ async function load() {
     await loadStories();
     await loadEvents();
     await loadInsights();
+    await loadSeasons();
     renderAngles();
     contactFilters();
   } catch (err) { showError(err.message); }
@@ -540,7 +541,7 @@ $('brand-switch').addEventListener('change', (event) => {
   localStorage.setItem('pr-desk-brand', event.target.value);
   renderBrands();
   renderAngles();
-  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions(), loadStories(), loadEvents(), loadInsights()]).catch((err) => showError(err.message));
+  Promise.all([loadBoard(), loadToday(), loadCoverage(), loadOverview(), loadStrategy(), loadWork(), loadMentions(), loadStories(), loadEvents(), loadInsights(), loadSeasons()]).catch((err) => showError(err.message));
 });
 
 $('pitch-form').elements.brandId.addEventListener('change', renderPitchAngles);
@@ -889,6 +890,89 @@ $('chat-text').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) $('chat-form').requestSubmit();
 });
 
+const SEASON_KIND = { awareness: 'Awareness', holiday: 'Holiday or season', conference: 'Conference', awards: 'Awards', 'gift-guides': 'Gift guides', launch: 'Your launch' };
+let seasonKind = '';
+const confirmRemove = new Set(); // windows whose Remove was tapped once
+
+function seasonCard(w) {
+  const names = w.brandIds.map((id) => brands.find((b) => b.id === id)?.name).filter(Boolean);
+  const range = w.end === w.start ? shortDay(w.start) : `${shortDay(w.start)} to ${shortDay(w.end)}`;
+  const card = el('li', { className: 'pitch season' },
+    el('span', { className: 'kind', textContent: [SEASON_KIND[w.kind], ...names].join(' · ') }),
+    el('strong', { textContent: w.name }),
+    el('span', { className: 'st', textContent: `${range} ${w.start.slice(0, 4)}` }));
+  const t = today();
+  const row = (label, day) => el('li', { className: day < t ? 'passed' : '' },
+    el('span', { className: 'meta' }, `${label}: `, el('b', { textContent: shortDay(day) }), day < t ? ' · passed' : ''));
+  card.append(el('ul', { className: 'checklist pitch-by' },
+    ...(w.deadline ? [row('Apply or enter by', w.deadline)] : []),
+    row('Pitch print by', w.pitchBy.print), row('Pitch podcasts by', w.pitchBy.podcast), row('Pitch online by', w.pitchBy.online),
+    row('Draft your posts by', w.prepBy)));
+  card.append(w.sourceUrl ? el('span', { className: 'meta' }, safeLink(w.sourceUrl, 'Where this date comes from')) : el('span', { className: 'meta', textContent: 'No source for this date yet' }));
+  if (w.notes) card.append(el('p', { className: 'meta', textContent: w.notes }));
+  const remove = el('button', { type: 'button', textContent: confirmRemove.has(w.id) ? 'Yes, remove it' : 'Remove' });
+  remove.addEventListener('click', async () => {
+    if (!confirmRemove.has(w.id)) { confirmRemove.add(w.id); await loadSeasons(); return; }
+    confirmRemove.delete(w.id);
+    try { await api('DELETE', `/api/seasons/${w.id}`); await loadSeasons(); } catch (err) { showError(err.message); }
+  });
+  card.append(el('div', { className: 'actions' }, remove));
+  return card;
+}
+
+async function loadSeasons() {
+  const brandId = $('brand-switch').value;
+  const q = new URLSearchParams({ from: today() });
+  if (brandId) q.set('brand', brandId);
+  const [all, lead] = await Promise.all([api('GET', `/api/seasons?${q}`), api('GET', '/api/lead-times')]);
+  $('season-filters').replaceChildren(...[['', 'Coming up'], ...Object.entries(SEASON_KIND)].map(([key, label]) => {
+    const chip = el('button', { type: 'button', className: key === seasonKind ? 'on' : '', textContent: label });
+    chip.addEventListener('click', () => { seasonKind = key; loadSeasons().catch((err) => showError(err.message)); });
+    return chip;
+  }));
+  const shown = all.filter((w) => !seasonKind || w.kind === seasonKind);
+  const months = new Map();
+  for (const w of shown) {
+    const key = w.start.slice(0, 7);
+    if (!months.has(key)) months.set(key, []);
+    months.get(key).push(w);
+  }
+  const monthName = (key) => new Date(`${key}-01T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  $('season-list').replaceChildren(...(shown.length
+    ? [...months].flatMap(([key, list]) => [el('h3', { className: 'today-head', textContent: monthName(key) }), el('ul', { className: 'work-list' }, ...list.map(seasonCard))])
+    : [el('p', { className: 'hint', textContent: 'No windows coming up yet. Add an awareness month, a conference or your own launch below.' })]));
+  const boxes = $('season-brands');
+  const ticked = new Set([...boxes.querySelectorAll('input:checked')].map((b) => b.value));
+  boxes.replaceChildren(el('span', { className: 'meta', textContent: 'Fits these brands' }), ...brands.map((b) => el('label', { className: 'inline' },
+    el('input', { type: 'checkbox', name: 'brandIds', value: b.id, checked: ticked.has(b.id) || b.id === brandId }), ` ${b.name}`)));
+  const f = $('lead-form').elements;
+  for (const k of ['printMonths', 'podcastWeeks', 'onlineWeeks', 'postsWeeks']) if (document.activeElement !== f[k]) f[k].value = lead[k];
+}
+
+$('season-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const f = new FormData(form);
+  try {
+    await api('POST', '/api/seasons', {
+      name: f.get('name'), start: f.get('start'), end: f.get('end'), kind: f.get('kind'), deadline: f.get('deadline'),
+      sourceUrl: f.get('sourceUrl'), brandIds: f.getAll('brandIds'), notes: f.get('notes'),
+    });
+    form.reset();
+    $('add-season').open = false;
+    await loadSeasons();
+  } catch (err) { showError(err.message); }
+});
+
+$('lead-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const f = new FormData(event.target);
+  try {
+    await api('PUT', '/api/lead-times', Object.fromEntries(['printMonths', 'podcastWeeks', 'onlineWeeks', 'postsWeeks'].map((k) => [k, Number(f.get(k))])));
+    await loadSeasons();
+  } catch (err) { showError(err.message); }
+});
+
 function statTile(label, value, note) {
   return el('div', { className: 'stat' }, el('span', { className: 'stat-value', textContent: value }), el('span', { className: 'stat-label', textContent: label }),
     ...(note ? [el('span', { className: 'meta', textContent: note })] : []));
@@ -1160,7 +1244,7 @@ $('reputation-check').addEventListener('submit', async (event) => {
   } catch (err) { showError(err.message); }
 });
 
-const VIEWS = ['overview', 'today', 'strategy', 'stories', 'work', 'events', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'insights', 'terms', 'margot'];
+const VIEWS = ['overview', 'today', 'strategy', 'stories', 'seasons', 'work', 'events', 'board', 'contacts', 'angles', 'coverage', 'deck', 'mentions', 'crisis', 'insights', 'terms', 'margot'];
 function showView() {
   const hash = location.hash.slice(1);
   const view = VIEWS.includes(hash) ? hash : 'today';
